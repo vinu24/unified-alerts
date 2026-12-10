@@ -99,7 +99,20 @@ def _render_row(delivery: DashboardDelivery) -> str:
     )
 
 
-def _render_summary(view: DashboardView) -> str:
+def render_delivery_rows(view: DashboardView) -> str:
+    """Render HTML table rows for a DashboardView, or a clean empty-state row."""
+    table_rows = "".join(_render_row(delivery) for delivery in view.deliveries)
+    if not table_rows:
+        return (
+            '<tr><td class="empty" colspan="6">'
+            "No alert deliveries recorded in this process yet."
+            "</td></tr>"
+        )
+    return table_rows
+
+
+def render_summary(view: DashboardView) -> str:
+    """Render the recent delivery summary strip."""
     return (
         '<section class="summary" aria-label="Recent delivery totals">'
         f"<p><strong>{len(view.deliveries)}</strong>Recent deliveries</p>"
@@ -126,13 +139,7 @@ def render_dashboard(
         redact_errors=redact_errors,
         limit=limit,
     )
-    table_rows = "".join(_render_row(delivery) for delivery in view.deliveries)
-    if not table_rows:
-        table_rows = (
-            '<tr><td class="empty" colspan="6">'
-            "No alert deliveries recorded in this process yet."
-            "</td></tr>"
-        )
+    table_rows = render_delivery_rows(view)
 
     package = files("unified_alerts")
     template = Template(package.joinpath(
@@ -141,6 +148,6 @@ def render_dashboard(
     return template.substitute(
         page_title=escape(title),
         styles=styles,
-        summary=_render_summary(view) if show_summary else "",
+        summary=render_summary(view) if show_summary else "",
         rows=table_rows,
     )

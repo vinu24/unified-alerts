@@ -9,13 +9,13 @@ import sys
 import webbrowser
 from wsgiref.simple_server import make_server
 
-from unified_alerts.dashboard import DASHBOARD_SECURITY_HEADERS, render_dashboard
 from unified_alerts.drivers.base import BaseDriver
 from unified_alerts.drivers.console import ConsoleDriver
 from unified_alerts.drivers.memory import MemoryDriver
 from unified_alerts.exceptions import ConfigurationError
 from unified_alerts.manager import AlertManager
 from unified_alerts.message import Alert
+from unified_alerts.playground import create_playground_wsgi_app
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -63,15 +63,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     dashboard = subparsers.add_parser(
-        "dashboard", help="Preview the delivery dashboard locally in a browser")
+        "dashboard", help="Open interactive Slack/Telegram test playground in a browser")
     dashboard.add_argument(
         "--host", default="127.0.0.1", help="Host interface to bind (default: 127.0.0.1)")
     dashboard.add_argument(
         "--port", type=int, default=8000, help="Port to listen on (default: 8000)")
     dashboard.add_argument(
-        "--title", default="Unified Alerts Preview", help="Dashboard page heading")
+        "--title", default="Unified Alerts Playground", help="Dashboard page heading")
     dashboard.add_argument(
-        "--no-sample", action="store_true", help="Start with an empty delivery table")
+        "--sample", action="store_true", help="Seed sample deliveries for a demo view")
     dashboard.add_argument(
         "--open", action="store_true", help="Open the preview URL in your default browser")
     return parser
@@ -245,8 +245,8 @@ class _SimulatedFailingDriver(BaseDriver):
         return False, "Simulated preview driver"
 
 
-def create_preview_dashboard_manager(*, include_sample: bool = True) -> AlertManager:
-    """Create an isolated AlertManager seeded optionally with sample deliveries."""
+def create_preview_dashboard_manager(*, include_sample: bool = False) -> AlertManager:
+    """Create an isolated AlertManager, empty by default or seeded when include_sample=True."""
     manager = AlertManager()
     if not include_sample:
         return manager
@@ -259,48 +259,7 @@ def create_preview_dashboard_manager(*, include_sample: bool = True) -> AlertMan
     return manager
 
 
-def create_dashboard_wsgi_app(
-    manager: AlertManager,
-    *,
-    title: str = "Unified Alerts Preview",
-):
-    """Build a standard-library WSGI application serving the local preview dashboard."""
-
-    def app(environ, start_response):
-        method = (environ.get("REQUEST_METHOD") or "GET").upper()
-        path = environ.get("PATH_INFO") or "/"
-        sec_headers = list(DASHBOARD_SECURITY_HEADERS.items())
-
-        if method not in ("GET", "HEAD"):
-            body = b"Method Not Allowed"
-            start_response(
-                "405 Method Not Allowed",
-                [
-                    ("Content-Type", "text/plain; charset=utf-8"),
-                    ("Allow", "GET, HEAD"),
-                    *sec_headers,
-                ],
-            )
-            return [body]
-
-        if path != "/":
-            body = b"Not Found"
-            start_response(
-                "404 Not Found",
-                [("Content-Type", "text/plain; charset=utf-8"), *sec_headers],
-            )
-            return [body] if method == "GET" else [b""]
-
-        body = render_dashboard(manager, title=title).encode("utf-8")
-        headers = [
-            ("Content-Type", "text/html; charset=utf-8"),
-            ("Content-Length", str(len(body))),
-            *sec_headers,
-        ]
-        start_response("200 OK", headers)
-        return [body] if method == "GET" else [b""]
-
-    return app
+create_dashboard_wsgi_app = create_playground_wsgi_app
 
 
 def _can_open_browser() -> bool:
@@ -333,8 +292,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Invalid --port '{args.port}'. Expected 0-65535.")
             return 2
 
-        manager = create_preview_dashboard_manager(include_sample=not args.no_sample)
-        app = create_dashboard_wsgi_app(manager, title=args.title)
+        manager = create_preview_dashboard_manager(include_sample=args.sample)
+        app = create_playground_wsgi_app(manager, title=args.title)
         if args.host in ("0.0.0.0", "::"):  # noqa: S104  # warn user on wildcard bind
             print(
                 "Warning: binding the unauthenticated preview dashboard to all network "

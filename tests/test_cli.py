@@ -203,8 +203,14 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertEqual(exit_code, 2)
         self.assertIn("Expected KEY=VALUE", output.getvalue())
 
-    def test_dashboard_wsgi_preview_renders_sample_deliveries_and_csp(self):
-        manager = create_preview_dashboard_manager(include_sample=True)
+    def test_dashboard_wsgi_preview_renders_tabs_empty_by_default_and_handles_send_clear(self):
+        import re
+        from io import BytesIO
+        from urllib.parse import urlencode
+
+        manager = create_preview_dashboard_manager()
+        self.assertEqual(manager.recent_deliveries, ())
+
         app = create_dashboard_wsgi_app(manager, title="Browser Preview")
         captured: dict[str, object] = {}
 
@@ -217,10 +223,84 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertEqual(captured["status"], "200 OK")
         self.assertIn("content-security-policy", captured["headers"])
         self.assertIn("Browser Preview", body)
-        self.assertIn("Deployment Succeeded", body)
-        self.assertIn("Delivered", body)
-        self.assertIn("Failed", body)
-        self.assertIn("chat not found (simulated preview)", body)
+        self.assertIn("No alert deliveries recorded in this process yet.", body)
+        self.assertIn("Webhook URL", body)
+        self.assertIn("Bot Token + Channel", body)
+        self.assertIn("Telegram", body)
+
+        match = re.search(r'name="csrf_token" value="([^"]+)"', body)
+        self.assertIsNotNone(match)
+        csrf_token = match.group(1)
+
+        form_bytes = urlencode({
+            "csrf_token": csrf_token,
+            "provider": "slack_bot",
+            "token": "xoxb-super-secret",
+            "channel": "#alerts",
+            "level": "success",
+            "title": "Playground Send",
+            "text": "Hello team",
+        }).encode("utf-8")
+
+        post_captured: dict[str, object] = {}
+
+        def post_start_response(status, headers):
+            post_captured["status"] = status
+            post_captured["headers"] = {k.lower(): v for k, v in headers}
+
+        with patch("unified_alerts.drivers.slack_bot.SlackBotDriver.send", return_value=True):
+            app(
+                {
+                    "REQUEST_METHOD": "POST",
+                    "PATH_INFO": "/",
+                    "CONTENT_LENGTH": str(len(form_bytes)),
+                    "wsgi.input": BytesIO(form_bytes),
+                },
+                post_start_response,
+            )
+
+        self.assertEqual(post_captured["status"], "303 See Other")
+        self.assertEqual(post_captured["headers"]["location"], "/?tab=slack_bot")
+        self.assertEqual(len(manager.recent_deliveries), 1)
+        self.assertEqual(manager.recent_deliveries[0].driver, "slack_bot")
+        self.assertEqual(manager.recent_deliveries[0].title, "Playground Send")
+
+        after_html = b"".join(
+            app({"QUERY_STRING": "tab=slack_bot"}, start_response)
+        ).decode("utf-8")
+        self.assertIn("Playground Send", after_html)
+        self.assertIn("Delivered", after_html)
+        self.assertNotIn("xoxb-super-secret", after_html)
+
+        clear_bytes = urlencode({"csrf_token": csrf_token}).encode("utf-8")
+        app(
+            {
+                "REQUEST_METHOD": "POST",
+                "PATH_INFO": "/clear",
+                "CONTENT_LENGTH": str(len(clear_bytes)),
+                "wsgi.input": BytesIO(clear_bytes),
+            },
+            post_start_response,
+        )
+        self.assertEqual(manager.recent_deliveries, ())
+
+        guide_captured: dict[str, object] = {}
+
+        def guide_start_response(status, headers):
+            guide_captured["status"] = status
+            guide_captured["headers"] = {k.lower(): v for k, v in headers}
+
+        guide_html = b"".join(app({"PATH_INFO": "/how-to"}, guide_start_response)).decode("utf-8")
+        self.assertEqual(guide_captured["status"], "200 OK")
+        self.assertIn("content-security-policy", guide_captured["headers"])
+        self.assertIn("How-To Guide", guide_html)
+        self.assertIn("Incoming Webhook", guide_html)
+        self.assertIn("Bot Token + Channel", guide_html)
+        self.assertIn("Install &amp; Attach Only One Platform", guide_html)
+        self.assertIn("Attach Only Telegram", guide_html)
+        self.assertIn("Attach &amp; Configure the Dashboard", guide_html)
+        self.assertIn("Integrate Into Your Python Project", guide_html)
+        self.assertIn('href="/how-to"', body)
 
     def test_dashboard_rejects_invalid_port(self):
         output = StringIO()

@@ -81,7 +81,7 @@ python -m unified_alerts console --title "Smoke Check" --field Env=local
 unified-alerts console
 ```
 
-Preview the delivery dashboard in your browser (zero web framework setup required):
+Open the interactive local test playground in your browser (tabs for Slack Webhook, Slack Bot + Channel, and Telegram—credentials stay in memory per request and session results clear on reset or stop):
 
 ```bash
 unified-alerts dashboard

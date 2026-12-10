@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>$page_title</title>
+        <style>
+            $styles
+        </style>
+    </head>
+    <body>
+        $header
+        <main>
+            $notice
+            <section class="playground-card" aria-label="Send test alert">
+                <div class="tabs-container">
+                    <input class="tab-input" type="radio" name="platform-tab" id="tab-slack" $slack_checked>
+                    <input class="tab-input" type="radio" name="platform-tab" id="tab-telegram" $telegram_checked>
+
+                    <div class="tab-bar" role="tablist">
+                        <label for="tab-slack" class="tab-label">Slack</label>
+                        <label for="tab-telegram" class="tab-label">Telegram</label>
+                    </div>
+
+                    <section class="tab-panel" id="panel-slack" aria-label="Slack configuration">
+                        <div class="subtabs-container">
+                            <input class="subtab-input" type="radio" name="slack-mode-tab" id="subtab-webhook" $webhook_checked>
+                            <input class="subtab-input" type="radio" name="slack-mode-tab" id="subtab-bot" $bot_checked>
+
+                            <div class="subtab-bar">
+                                <label for="subtab-webhook" class="subtab-label">Webhook URL</label>
+                                <label for="subtab-bot" class="subtab-label">Bot Token + Channel</label>
+                            </div>
+
+                            <div class="subtab-panel" id="panel-slack-webhook">
+                                <form method="post" action="/" class="alert-form">
+                                    <input type="hidden" name="csrf_token" value="$csrf_token">
+                                    <input type="hidden" name="provider" value="slack_webhook">
+                                    <div class="field-group">
+                                        <label for="sw-url">Slack Incoming Webhook URL</label>
+                                        <input id="sw-url" name="webhook_url" type="password" autocomplete="off" required placeholder="https://hooks.slack.com/services/T00/B00/X00">
+                                    </div>
+                                    $webhook_message_fields
+                                    <button type="submit" class="btn-primary">Send via Slack Webhook</button>
+                                </form>
+                            </div>
+
+                            <div class="subtab-panel" id="panel-slack-bot">
+                                <form method="post" action="/" class="alert-form">
+                                    <input type="hidden" name="csrf_token" value="$csrf_token">
+                                    <input type="hidden" name="provider" value="slack_bot">
+                                    <div class="field-row">
+                                        <div class="field-group">
+                                            <label for="sb-token">Slack Bot Token</label>
+                                            <input id="sb-token" name="token" type="password" autocomplete="off" required placeholder="xoxb-...">
+                                        </div>
+                                        <div class="field-group">
+                                            <label for="sb-channel">Channel Name or ID</label>
+                                            <input id="sb-channel" name="channel" type="text" required placeholder="#alerts or C09QZ689K5X">
+                                        </div>
+                                    </div>
+                                    $bot_message_fields
+                                    <button type="submit" class="btn-primary">Send via Slack Bot</button>
+                                </form>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="tab-panel" id="panel-telegram" aria-label="Telegram configuration">
+                        <form method="post" action="/" class="alert-form">
+                            <input type="hidden" name="csrf_token" value="$csrf_token">
+                            <input type="hidden" name="provider" value="telegram">
+                            <div class="field-row">
+                                <div class="field-group">
+                                    <label for="tg-token">Telegram Bot Token</label>
+                                    <input id="tg-token" name="token" type="password" autocomplete="off" required placeholder="123456789:ABC-DEF...">
+                                </div>
+                                <div class="field-group">
+                                    <label for="tg-chat">Chat ID</label>
+                                    <input id="tg-chat" name="chat_id" type="text" required placeholder="-1001234567890">
+                                </div>
+                            </div>
+                            $telegram_message_fields
+                            <button type="submit" class="btn-primary">Send via Telegram</button>
+                        </form>
+                    </section>
+                </div>
+            </section>
+
+            <div class="results-header">
+                $summary
+                <form method="post" action="/clear">
+                    <input type="hidden" name="csrf_token" value="$csrf_token">
+                    <button type="submit" class="btn-secondary">Clear Session Results</button>
+                </form>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Alert</th>
+                            <th>Driver</th>
+                            <th>Result</th>
+                            <th>Duration</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>$rows</tbody>
+                </table>
+            </div>
+        </main>
+    </body>
+</html>

@@ -154,6 +154,10 @@ class AlertManager:
         """Return the latest in-process delivery outcomes, oldest first."""
         return tuple(self._recent_deliveries)
 
+    def clear_history(self) -> None:
+        """Clear in-process delivery history."""
+        self._recent_deliveries.clear()
+
     def configure(self, config: dict[str, Any], *, strict: bool = False) -> AlertManager:
         """
         Configure drivers from a dictionary structure:

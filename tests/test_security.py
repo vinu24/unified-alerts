@@ -139,11 +139,11 @@ class TestSecurityControls(unittest.TestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
         self.assertNotIn("HOOKSECRET", html)
 
-    def test_dashboard_wsgi_enforces_security_headers_methods_and_paths(self):
+    def test_dashboard_wsgi_enforces_security_headers_csrf_methods_and_paths(self):
         manager = create_preview_dashboard_manager(include_sample=False)
         app = create_dashboard_wsgi_app(manager)
 
-        def call_wsgi(method="GET", path="/"):
+        def call_wsgi(method="GET", path="/", body_bytes=b""):
             captured = {}
 
             def start_response(status, headers):
@@ -151,8 +151,15 @@ class TestSecurityControls(unittest.TestCase):
                 captured["headers"] = {k.lower(): v for k, v in headers}
 
             body = b"".join(
-                app({"REQUEST_METHOD": method, "PATH_INFO": path, "wsgi.input": io.BytesIO()},
-                    start_response)
+                app(
+                    {
+                        "REQUEST_METHOD": method,
+                        "PATH_INFO": path,
+                        "CONTENT_LENGTH": str(len(body_bytes)),
+                        "wsgi.input": io.BytesIO(body_bytes),
+                    },
+                    start_response,
+                )
             )
             return captured["status"], captured["headers"], body
 
@@ -161,8 +168,11 @@ class TestSecurityControls(unittest.TestCase):
         for key, expected in DASHBOARD_SECURITY_HEADERS.items():
             self.assertEqual(headers[key.lower()], expected)
 
-        post_status, _, _ = call_wsgi("POST", "/")
-        self.assertEqual(post_status, "405 Method Not Allowed")
+        csrf_missing_status, _, _ = call_wsgi("POST", "/", b"provider=telegram")
+        self.assertEqual(csrf_missing_status, "403 Forbidden")
+
+        bad_method_status, _, _ = call_wsgi("DELETE", "/")
+        self.assertEqual(bad_method_status, "405 Method Not Allowed")
 
         missing_status, _, _ = call_wsgi("GET", "/other")
         self.assertEqual(missing_status, "404 Not Found")

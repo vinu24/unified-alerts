@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>$page_title &mdash; How-To Guide</title>
+        <style>
+            $styles
+        </style>
+    </head>
+    <body>
+        $header
+        <main class="guide-main">
+            <section class="guide-card">
+                <h2>1. Test Credentials Directly in the Web Playground</h2>
+                <p>Use the <a href="/">Playground</a> tab to verify your Slack or Telegram credentials before touching any application code. Submitted tokens are used once in memory and discarded immediately after dispatch; session results clear whenever you click <strong>Clear Session Results</strong> or stop the server.</p>
+
+                <div class="guide-grid">
+                    <article class="guide-step">
+                        <h3>Slack &mdash; Incoming Webhook</h3>
+                        <ol>
+                            <li>In Slack, open <strong>Apps &rarr; Incoming Webhooks</strong> and create a webhook for your target channel.</li>
+                            <li>Copy the HTTPS URL (<code>https://hooks.slack.com/services/...</code>).</li>
+                            <li>Open <strong>Playground &rarr; Slack &rarr; Webhook URL</strong>, paste the URL, fill in Title &amp; Message, and click <strong>Send via Slack Webhook</strong>.</li>
+                        </ol>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>Slack &mdash; Bot Token + Channel</h3>
+                        <ol>
+                            <li>Create a Slack App under <strong>OAuth &amp; Permissions</strong>, grant <code>chat:write</code>, and install it to your workspace.</li>
+                            <li>Copy the Bot User OAuth Token (<code>xoxb-...</code>).</li>
+                            <li>Invite the bot into the channel with <code>/invite @your_bot</code>.</li>
+                            <li>Open <strong>Playground &rarr; Slack &rarr; Bot Token + Channel</strong> and enter the token plus channel name (<code>#alerts</code>) or channel ID (<code>C09QZ689K5X</code>).</li>
+                        </ol>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>Telegram &mdash; Bot Token + Chat ID</h3>
+                        <ol>
+                            <li>Message <code>@BotFather</code> on Telegram with <code>/newbot</code> and copy the token (<code>&lt;bot_id&gt;:&lt;secret&gt;</code>).</li>
+                            <li>Add your bot to your target group or channel (promote to admin for channels) or send it a direct message.</li>
+                            <li>Open <strong>Playground &rarr; Telegram</strong> and enter the bot token and numeric Chat ID (e.g. <code>-1001234567890</code>).</li>
+                        </ol>
+                    </article>
+                </div>
+            </section>
+
+            <section class="guide-card">
+                <h2>2. Test From the Terminal (No App Required)</h2>
+                <p>Keep secrets in environment variables or masked prompts rather than command-line flags:</p>
+                <pre><code># Local terminal preview (no credentials needed)
+unified-alerts console --title "Smoke Check" --field Env=local
+
+# Verify configured credentials non-destructively
+export SLACK_BOT_TOKEN="xoxb-..."
+export SLACK_CHANNEL="#alerts"
+unified-alerts doctor
+
+# Send a real provider alert
+unified-alerts send --provider slack_bot --channel "#alerts" --title "Deploy OK" --text "v1.0.0 live"</code></pre>
+            </section>
+
+            <section class="guide-card">
+                <h2>3. Install &amp; Attach Only One Platform (Slack or Telegram)</h2>
+                <p>The core package has zero runtime dependencies and does not import unused drivers. Only configure the platform you need:</p>
+                <pre><code># Core package (works in plain Python, Flask, Celery, scripts)
+pip install unified-alerts
+
+# Optional framework extras (only if integrating the dashboard adapters)
+pip install "unified-alerts[django]"
+pip install "unified-alerts[fastapi]"</code></pre>
+
+                <div class="guide-grid">
+                    <article class="guide-step">
+                        <h3>Attach Only Slack (Webhook)</h3>
+                        <pre><code>from unified_alerts import AlertManager, SlackWebhookDriver
+
+mgr = AlertManager().register(
+    "slack",
+    SlackWebhookDriver("https://hooks.slack.com/services/..."),
+    as_default=True,
+)
+# Or set only SLACK_WEBHOOK_URL in env</code></pre>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>Attach Only Slack (Bot + Channel)</h3>
+                        <pre><code>from unified_alerts import AlertManager, SlackBotDriver
+
+mgr = AlertManager().register(
+    "slack",
+    SlackBotDriver(bot_token="xoxb-...", default_channel="#alerts"),
+    as_default=True,
+)
+# Or set only SLACK_BOT_TOKEN &amp; SLACK_CHANNEL in env</code></pre>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>Attach Only Telegram</h3>
+                        <pre><code>from unified_alerts import AlertManager, TelegramDriver
+
+mgr = AlertManager().register(
+    "telegram",
+    TelegramDriver(bot_token="123456:ABC...", default_chat_id="-100123"),
+    as_default=True,
+)
+# Or set only TELEGRAM_BOT_TOKEN &amp; TELEGRAM_CHAT_ID in env</code></pre>
+                    </article>
+                </div>
+                <p class="guide-note">If multiple drivers are registered, you can still target a single platform per alert with <code>Alert.info("Backup OK").to_driver("telegram").send()</code>.</p>
+            </section>
+
+            <section class="guide-card">
+                <h2>4. Integrate Into Your Python Project</h2>
+                <p>Export your chosen platform's environment variables, then call <code>Alert</code> anywhere in Django, FastAPI, Flask, Celery, or standalone scripts:</p>
+                <pre><code>from unified_alerts import Alert
+
+Alert.error("Payment Failed", "Gateway timed out") \
+    .field("Service", "billing-api") \
+    .field("Order ID", "ord_1042") \
+    .action("Open Logs", "https://logs.example.com/1042") \
+    .send()</code></pre>
+                <p class="guide-note">Need per-driver error details and latency? Use <code>.send_detailed()</code> instead of <code>.send()</code>.</p>
+            </section>
+
+            <section class="guide-card">
+                <h2>5. Attach &amp; Configure the Dashboard</h2>
+                <p>Your host application gets a read-only delivery monitor (in-process memory only; defaults to auth-required and latest 100 entries):</p>
+
+                <div class="guide-grid">
+                    <article class="guide-step">
+                        <h3>Django</h3>
+                        <pre><code># settings.py
+INSTALLED_APPS = [..., "unified_alerts.contrib.django"]
+UNIFIED_ALERTS_DASHBOARD_AUTH_REQUIRED = True
+UNIFIED_ALERTS_DASHBOARD_TITLE = "Service Alerts"
+UNIFIED_ALERTS_DASHBOARD_LIMIT = 50
+UNIFIED_ALERTS_DASHBOARD_REDACT_TITLES = False
+UNIFIED_ALERTS_DASHBOARD_REDACT_ERRORS = False
+UNIFIED_ALERTS_HISTORY_LIMIT = 100
+
+# urls.py
+path("alerts/", include("unified_alerts.contrib.django.urls"))</code></pre>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>FastAPI</h3>
+                        <pre><code>from unified_alerts.contrib.fastapi import create_dashboard_router
+
+app.include_router(
+    create_dashboard_router(
+        auth_dependency=require_admin,
+        title="Service Alerts",
+        limit=50,
+        show_summary=True,
+        redact_errors=False,
+    ),
+    prefix="/alerts",
+)</code></pre>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>Flask / Custom App</h3>
+                        <pre><code>from unified_alerts.dashboard import render_dashboard
+
+@app.route("/alerts")
+@admin_required
+def alerts_dashboard():
+    return render_dashboard(
+        title="Service Alerts",
+        limit=50,
+        redact_titles=False,
+        redact_errors=False,
+    )</code></pre>
+                    </article>
+                </div>
+                <p class="guide-note">Set <code>history_limit=0</code> (or <code>UNIFIED_ALERTS_HISTORY_LIMIT = 0</code>) to disable in-process delivery history completely.</p>
+            </section>
+
+            <p><a href="/" class="btn-primary guide-cta">Back to Playground</a></p>
+        </main>
+    </body>
+</html>
