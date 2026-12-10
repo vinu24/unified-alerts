@@ -21,7 +21,9 @@ Designed to integrate seamlessly into **Django**, **FastAPI**, **Flask**, or any
   - **Console Driver**: Colorized local terminal output for debugging.
   - **Memory Driver**: In-memory message outbox for fast, isolated unit testing.
 - **Multi-Driver Dispatch**: Broadcast alerts to Slack and Telegram simultaneously.
-- **Fail-Safe & Non-Blocking**: Delivery errors are logged cleanly and never crash host applications.
+- **Fail-Safe Dispatch**: Delivery errors are reported without crashing host applications.
+- **Delivery Diagnostics**: Inspect per-driver success, failure details, and elapsed time.
+- **Configurable Dashboard**: View recent delivery outcomes in Django or FastAPI, with host-controlled authentication.
 - **First-Class Django Integration**: Ready-to-use Django app with settings auto-loading and `manage.py test_alerts` CLI command.
 
 ---
@@ -59,6 +61,76 @@ Alert.success("Order Processed")   # ✅ Green
 Alert.warning("High Memory Usage") # ⚠️ Yellow
 Alert.error("Payment Failed")      # 🚨 Red
 Alert.critical("Database Down")    # 🛑 Dark Red
+```
+
+---
+
+## ▶️ Try It Before Integration
+
+Install the package without framework extras:
+
+```bash
+pip install unified-alerts
+```
+
+Preview an alert in the terminal:
+
+```bash
+python -m unified_alerts console --title "Smoke Check" --field Env=local
+# or, after installation:
+unified-alerts console
+```
+
+Preview the delivery dashboard in your browser (zero web framework setup required):
+
+```bash
+unified-alerts dashboard
+# Open http://127.0.0.1:8000 (pass --open to launch your browser automatically)
+```
+
+Check which configured providers are available:
+
+```bash
+unified-alerts doctor
+unified-alerts doctor --driver slack_webhook
+```
+
+Send a real provider alert (secrets come from environment variables, `--prompt`, or `--secret-stdin`—never process arguments):
+
+```bash
+# Slack bot API
+export SLACK_BOT_TOKEN="xoxb-..."
+unified-alerts send \
+  --provider slack_bot \
+  --channel "C09QZ689K5X" \
+  --title "Deployment OK" \
+  --text "Version 1.0.0 deployed" \
+  --field Service=billing \
+  --level success
+
+# Slack incoming webhook (interactive masked prompt)
+unified-alerts send \
+  --provider slack_webhook \
+  --prompt \
+  --title "Deployment OK" \
+  --text "Version 1.0.0 deployed"
+
+# Telegram bot API
+export TELEGRAM_BOT_TOKEN="123456789:ABC-DEF..."
+unified-alerts send \
+  --provider telegram \
+  --chat-id "-1001234567890" \
+  --title "Deployment OK" \
+  --text "Version 1.0.0 deployed"
+```
+
+`send` never falls back to console, and `doctor` performs non-destructive credential checks (it does not spam webhook channels). Missing provider credentials or targets return a non-zero exit code.
+
+Optional framework extras do not need to be installed for standalone use:
+
+```bash
+pip install "unified-alerts[django]"
+pip install "unified-alerts[fastapi]"
 ```
 
 ---
@@ -133,6 +205,34 @@ Alert.error("Customer Churn Risk") \
     .send()
 ```
 
+### Delivery Results and Retries
+
+`.send()` keeps its per-driver `True`/`False` result. Use `.send_detailed()` when you need the failure reason and duration:
+
+```python
+results = Alert.error("Payment Failed").send_detailed()
+for driver, result in results.items():
+    if not result.success:
+        print(driver, result.error, result.duration_ms)
+```
+
+HTTP drivers retry network errors, HTTP 429 responses, and server errors up to two times by default, using a short exponential delay. Configure this per driver with `retry_attempts` and `retry_backoff` (seconds); use `retry_attempts: 0` to disable retries. Third-party HTTP drivers can inject `HTTPTransport` or any object implementing `post(url, payload, headers=None, timeout=None)`.
+
+Use `AlertManager().configure(config, strict=True)` to reject unknown drivers, invalid constructors, and unknown default names during startup. The default remains permissive for backward compatibility.
+
+```python
+UNIFIED_ALERTS = {
+    "drivers": {
+        "slack": {
+            "type": "webhook",
+            "url": os.getenv("SLACK_WEBHOOK_URL"),
+            "retry_attempts": 3,
+            "retry_backoff": 0.25,
+        },
+    },
+}
+```
+
 ---
 
 ## 🎸 Django Integration
@@ -180,6 +280,87 @@ python manage.py test_alerts --driver slack
 
 # Test targeting a custom channel
 python manage.py test_alerts --driver slack --channel "#emergency-alerts"
+```
+
+### Dashboard for Django, FastAPI, or Flask
+
+The dashboard displays delivery outcomes held by the current process. History is enabled with a default limit of 100 entries (`history_limit` on `AlertManager` or `UNIFIED_ALERTS_HISTORY_LIMIT` in Django; set to `0` to disable storage). You can customize the heading (`title`), maximum rows rendered (`limit`), summary bar (`show_summary`), and title/error redaction (`redact_titles`, `redact_errors`). The dashboard does not persist alerts or show their message fields. With multiple workers, each worker has its own history.
+
+For Django, include the dashboard URL and keep staff authentication enabled (the default):
+
+```python
+# urls.py
+from django.urls import include, path
+
+urlpatterns = [
+    path("alerts/", include("unified_alerts.contrib.django.urls")),
+]
+
+# settings.py
+UNIFIED_ALERTS_STRICT = False  # set True to fail startup on invalid driver config
+UNIFIED_ALERTS_HISTORY_LIMIT = 100
+UNIFIED_ALERTS_DASHBOARD_AUTH_REQUIRED = True
+UNIFIED_ALERTS_DASHBOARD_TITLE = "Unified Alerts"
+UNIFIED_ALERTS_DASHBOARD_LIMIT = 50
+UNIFIED_ALERTS_DASHBOARD_SHOW_SUMMARY = True
+UNIFIED_ALERTS_DASHBOARD_REDACT_TITLES = False
+UNIFIED_ALERTS_DASHBOARD_REDACT_ERRORS = False
+```
+
+Django uses `staff_member_required` and redirects to the host app's `LOGIN_URL`. Set `UNIFIED_ALERTS_DASHBOARD_AUTH_REQUIRED = False` to make this page public.
+
+For FastAPI, install `unified-alerts[fastapi]` and pass a dependency that enforces your application's authorization policy:
+
+```python
+from fastapi import Depends, FastAPI, HTTPException
+from unified_alerts.contrib.fastapi import create_dashboard_router
+
+app = FastAPI()
+
+def require_dashboard_access(user=Depends(get_current_user)):
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+app.include_router(
+    create_dashboard_router(
+        auth_dependency=require_dashboard_access,
+        title="Service Alerts",
+        limit=50,
+    ),
+    prefix="/alerts",
+)
+```
+
+For Flask or any custom web framework, call `render_dashboard()` directly inside an authenticated route:
+
+```python
+from unified_alerts.dashboard import render_dashboard
+
+@app.route("/alerts")
+def alerts_dashboard():
+    return render_dashboard(title="Service Alerts", limit=50, redact_errors=False)
+```
+
+To intentionally allow public access in FastAPI, use `create_dashboard_router(require_auth=False)`. Public mode exposes alert titles, driver names, timestamps, and delivery error details, so only enable it when that information is safe to disclose. Use `redact_titles=True` or `redact_errors=True` to hide sensitive values. Both Django and FastAPI responses include a restrictive `Content-Security-Policy` header.
+
+### Third-party Drivers
+
+Drivers can register at runtime or be discovered through the `unified_alerts.drivers` entry-point group:
+
+```toml
+[project.entry-points."unified_alerts.drivers"]
+email = "my_alert_plugin:EmailDriver"
+```
+
+A driver class may be constructed from its configuration dictionary. A function entry point receives the full driver configuration dictionary instead:
+
+```python
+from unified_alerts import AlertManager, register_driver_factory
+
+register_driver_factory("email", lambda config: EmailDriver(**config))
+manager = AlertManager().configure({
+    "drivers": {"email": {"type": "email", "address": "ops@example.com"}},
+})
 ```
 
 ---

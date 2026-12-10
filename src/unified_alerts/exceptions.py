@@ -12,7 +12,13 @@ class ConfigurationError(AlertError, ValueError):
 class DriverDeliveryError(AlertError):
     """Raised or logged when an underlying provider (Slack, Telegram) fails to deliver."""
 
-    def __init__(self, driver: str, message: str, status_code: int | None = None, response: str | None = None) -> None:
+    def __init__(
+        self,
+        driver: str,
+        message: str,
+        status_code: int | None = None,
+        response: str | None = None,
+    ) -> None:
         super().__init__(f"[{driver}] Delivery failed: {message}")
         self.driver = driver
         self.message = message

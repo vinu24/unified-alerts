@@ -9,6 +9,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--driver", type=str, help="Specific driver to test")
+        parser.add_argument(
+            "--channel",
+            type=str,
+            help="Override target Slack channel or Telegram chat ID when sending",
+        )
         parser.add_argument("--send", action="store_true", help="Send actual test message")
 
     def handle(self, *args, **options):
@@ -17,6 +22,7 @@ class Command(BaseCommand):
 
         manager = get_default_manager()
         driver = options.get("driver")
+        channel = options.get("channel")
 
         self.stdout.write("Testing alert connections...")
         results = manager.test(driver)
@@ -27,12 +33,17 @@ class Command(BaseCommand):
 
         if options.get("send"):
             self.stdout.write("\nDispatching sample alert...")
-            send_results = (
+            msg = (
                 Alert.info("Unified Alerts Test")
                 .field("Environment", "Django CLI Test")
                 .field("Status", "Operational")
-                .send()
             )
+            if channel:
+                msg.channel(channel)
+            if driver:
+                msg.to_driver(driver)
+
+            send_results = msg.send(manager=manager)
             for name, sent in send_results.items():
                 s = self.style.SUCCESS("[SENT]") if sent else self.style.ERROR("[FAILED]")
                 self.stdout.write(f"  {s} {name}")

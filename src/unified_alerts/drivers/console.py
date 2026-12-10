@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+from typing import Any
+
 from unified_alerts.drivers.base import BaseDriver
 from unified_alerts.enums import AlertLevel
 from unified_alerts.message import AlertMessage
@@ -22,7 +24,8 @@ class ConsoleDriver(BaseDriver):
 
     name = "console"
 
-    def __init__(self, use_color: bool = True):
+    def __init__(self, use_color: bool = True, **kwargs: Any):
+        super().__init__(use_color=use_color, **kwargs)
         self.use_color = use_color and sys.stdout.isatty()
 
     def send(self, message: AlertMessage) -> bool:

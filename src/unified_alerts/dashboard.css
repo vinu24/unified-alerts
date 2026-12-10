@@ -1,0 +1,100 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #17212b;
+    background: #f3f6f5;
+}
+
+body {
+    margin: 0;
+}
+
+header {
+    padding: 1.5rem clamp(1rem, 4vw, 3rem);
+    color: white;
+    background: #173c3a;
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.45rem;
+}
+
+main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 1.5rem clamp(1rem, 4vw, 3rem);
+}
+
+.summary {
+    display: flex;
+    gap: 2rem;
+    margin-bottom: 1.5rem;
+}
+
+.summary p {
+    margin: 0;
+    color: #4a5b63;
+}
+
+.summary strong {
+    display: block;
+    color: #17212b;
+    font-size: 1.2rem;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    background: white;
+    border: 1px solid #d6dfdc;
+    border-radius: 6px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 760px;
+    text-align: left;
+}
+
+th,
+td {
+    padding: .8rem 1rem;
+    border-bottom: 1px solid #e6ece9;
+    vertical-align: top;
+}
+
+th {
+    color: #4a5b63;
+    font-size: .78rem;
+    text-transform: uppercase;
+}
+
+tr:last-child td {
+    border-bottom: 0;
+}
+
+.status {
+    font-weight: 650;
+}
+
+.success {
+    color: #176b48;
+}
+
+.failure {
+    color: #a3322b;
+}
+
+.empty {
+    padding: 2rem;
+    color: #64737a;
+    text-align: center;
+}
+
+@media (max-width: 560px) {
+    .summary {
+        justify-content: space-between;
+        gap: .75rem;
+    }
+}

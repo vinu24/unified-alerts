@@ -11,7 +11,13 @@ class UnifiedAlertsConfig(AppConfig):
     verbose_name = "Unified Alerts"
 
     def ready(self):
-        from unified_alerts.manager import get_default_manager
+        from unified_alerts.manager import AlertManager, set_default_manager
 
         if hasattr(settings, "UNIFIED_ALERTS"):
-            get_default_manager().configure(settings.UNIFIED_ALERTS)
+            strict = getattr(settings, "UNIFIED_ALERTS_STRICT", False)
+            history_limit = getattr(settings, "UNIFIED_ALERTS_HISTORY_LIMIT", 100)
+            manager = AlertManager(history_limit=history_limit).configure(
+                settings.UNIFIED_ALERTS,
+                strict=strict,
+            )
+            set_default_manager(manager)

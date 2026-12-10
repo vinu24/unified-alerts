@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from unified_alerts.enums import AlertLevel
+
+if TYPE_CHECKING:
+    from unified_alerts.manager import DeliveryResult
 
 
 @dataclass(frozen=True)
@@ -25,6 +30,18 @@ class AlertAction:
     text: str
     url: str
 
+    def __post_init__(self) -> None:
+        cleaned_url = self.url.strip()
+        parsed = urlsplit(cleaned_url)
+        if (
+            not cleaned_url
+            or parsed.scheme not in ("https", "http")
+            or not parsed.netloc
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned_url)
+        ):
+            raise ValueError("AlertAction url must be a valid http(s) URL")
+        object.__setattr__(self, "url", cleaned_url)
+
     @property
     def label(self) -> str:
         return self.text
@@ -39,7 +56,8 @@ class AlertMessage:
     level: AlertLevel = AlertLevel.INFO
     fields: list[AlertField] = field(default_factory=list)
     actions: list[AlertAction] = field(default_factory=list)
-    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = field(
+        default_factory=lambda: datetime.now(timezone.utc))
     channels_list: list[str] = field(default_factory=list)
     target_drivers: list[str] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -61,7 +79,8 @@ class AlertMessage:
 
     def field(self, label: str, value: Any, short: bool = True) -> AlertMessage:
         """Add a single key-value field to the alert."""
-        self.fields.append(AlertField(label=str(label), value=str(value), short=short))
+        self.fields.append(AlertField(
+            label=str(label), value=str(value), short=short))
         return self
 
     def add_fields(self, fields: Mapping[str, Any] | list[tuple[str, Any]]) -> AlertMessage:
@@ -110,6 +129,14 @@ class AlertMessage:
             manager = get_default_manager()
         return manager.send(self, drivers=self.target_drivers)
 
+    def send_detailed(self, manager: Any = None) -> dict[str, DeliveryResult]:
+        """Dispatch the alert and return detailed per-driver delivery outcomes."""
+        if manager is None:
+            from unified_alerts.manager import get_default_manager
+
+            manager = get_default_manager()
+        return manager.send_detailed(self, drivers=self.target_drivers)
+
 
 class Alert:
     """Static factory for creating fluent AlertMessage instances."""
@@ -140,6 +167,11 @@ class Alert:
         return AlertMessage(title=title, text=text, level=AlertLevel.CRITICAL)
 
     @classmethod
-    def create(cls, title: str, text: str = "", level: AlertLevel = AlertLevel.INFO) -> AlertMessage:
+    def create(
+        cls,
+        title: str,
+        text: str = "",
+        level: AlertLevel = AlertLevel.INFO,
+    ) -> AlertMessage:
         """Create a custom level alert."""
         return AlertMessage(title=title, text=text, level=level)

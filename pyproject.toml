@@ -39,8 +39,12 @@ classifiers = [
 ]
 dependencies = []
 
+[project.scripts]
+unified-alerts = "unified_alerts.__main__:main"
+
 [project.optional-dependencies]
 django = ["django>=4.2"]
+fastapi = ["fastapi>=0.110"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=4.1",
@@ -55,9 +59,22 @@ Issues = "https://github.com/vinu24/unified-alerts/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["src/unified_alerts"]
 
+[project.entry-points."unified_alerts.drivers"]
+console = "unified_alerts.drivers.console:ConsoleDriver"
+memory = "unified_alerts.drivers.memory:MemoryDriver"
+slack_bot = "unified_alerts.drivers.slack_bot:SlackBotDriver"
+slack_webhook = "unified_alerts.drivers.slack_webhook:SlackWebhookDriver"
+telegram = "unified_alerts.drivers.telegram:TelegramDriver"
+
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S108"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

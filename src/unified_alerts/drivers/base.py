@@ -1,16 +1,12 @@
 """Base alert driver interface."""
 
 from abc import ABC, abstractmethod
-import json
-import logging
 from typing import TYPE_CHECKING, Any
-import urllib.error
-import urllib.request
+
+from unified_alerts.drivers.http import HTTPTransport
 
 if TYPE_CHECKING:
     from unified_alerts.message import AlertMessage
-
-logger = logging.getLogger("unified_alerts.drivers.base")
 
 
 class BaseDriver(ABC):
@@ -19,7 +15,21 @@ class BaseDriver(ABC):
     name: str
 
     def __init__(self, **kwargs: Any) -> None:
+        self.retry_attempts = int(kwargs.pop("retry_attempts", 2))
+        self.retry_backoff = float(kwargs.pop("retry_backoff", 0.5))
+        if self.retry_attempts < 0 or self.retry_backoff < 0:
+            raise ValueError(
+                "retry_attempts and retry_backoff must be non-negative")
+        transport = kwargs.pop("transport", None)
         self.config = kwargs
+        self.last_error: str | None = None
+        if transport is not None:
+            self.transport = transport
+        else:
+            self.transport = HTTPTransport(
+                retry_attempts=self.retry_attempts,
+                retry_backoff=self.retry_backoff,
+            )
 
     def _http_post(
         self,
@@ -28,55 +38,37 @@ class BaseDriver(ABC):
         headers: dict[str, str] | None = None,
         timeout: float = 10.0,
     ) -> tuple[int, Any]:
-        """Execute an HTTP POST request using standard library urllib.
-        
-        Returns:
-            Tuple of (status_code, parsed_response_data)
-        """
-        hdrs = {"Content-Type": "application/json; charset=utf-8"}
-        if headers:
-            hdrs.update(headers)
+        """Execute an HTTP POST request via configured transport."""
+        return self.transport.post(url, payload, headers=headers, timeout=timeout)
 
-        if isinstance(payload, str):
-            data_bytes = payload.encode("utf-8")
-        else:
-            data_bytes = json.dumps(payload).encode("utf-8")
-
-        req = urllib.request.Request(url, data=data_bytes, headers=hdrs)
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                status = resp.status
-                content = resp.read().decode("utf-8")
-                try:
-                    parsed = json.loads(content)
-                except Exception:
-                    parsed = content
-                return status, parsed
-        except urllib.error.HTTPError as exc:
-            err_content = exc.read().decode("utf-8") if exc.fp else ""
-            try:
-                parsed = json.loads(err_content)
-            except Exception:
-                parsed = err_content or exc.reason
-            return exc.code, parsed
-        except Exception as exc:
-            logger.error("HTTP POST request failed: %s", exc)
-            return 0, str(exc)
+    def _http_get(
+        self,
+        url: str,
+        headers: dict[str, str] | None = None,
+        timeout: float = 10.0,
+    ) -> tuple[int, Any]:
+        """Execute an HTTP GET request via configured transport."""
+        if not hasattr(self.transport, "get"):
+            raise NotImplementedError(
+                f"{type(self.transport).__name__} does not implement "
+                "get(url, headers=None, timeout=None)"
+            )
+        return self.transport.get(url, headers=headers, timeout=timeout)
 
     @abstractmethod
     def send(self, message: "AlertMessage") -> bool:
         """Send an alert message.
-        
+
         Returns:
             True if delivered successfully, False otherwise.
         """
         raise NotImplementedError
 
     @abstractmethod
-    def test_connection(self) -> dict[str, Any]:
-        """Verify driver credentials and connectivity with the remote service.
-        
+    def test_connection(self) -> tuple[bool, str]:
+        """Verify driver credentials and connectivity.
+
         Returns:
-            Dictionary with 'ok': bool, 'status': str, 'error': optional error details.
+            A (success, diagnostic_message) tuple.
         """
         raise NotImplementedError

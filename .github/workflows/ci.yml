@@ -23,6 +23,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Install package and optional integrations
+        run: python -m pip install ".[dev,django,fastapi]"
+
+      - name: Run static security and lint checks
+        run: ruff check src tests
+
       - name: Run unit tests
-        run: |
-          PYTHONPATH=src python3 -m unittest discover -s tests -v
+        run: pytest -v

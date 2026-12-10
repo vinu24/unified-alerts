@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from unified_alerts.drivers.base import BaseDriver
 from unified_alerts.message import AlertMessage
 
@@ -9,7 +11,8 @@ class MemoryDriver(BaseDriver):
 
     name = "memory"
 
-    def __init__(self):
+    def __init__(self, **kwargs: Any):
+        super().__init__(**kwargs)
         self.outbox: list[AlertMessage] = []
 
     def send(self, message: AlertMessage) -> bool:

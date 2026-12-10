@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import html
-import json
 import logging
-import urllib.error
-import urllib.request
+import re
 from typing import Any
 
 from unified_alerts.drivers.base import BaseDriver
@@ -16,6 +14,7 @@ from unified_alerts.message import AlertMessage
 logger = logging.getLogger("unified_alerts.telegram")
 
 TELEGRAM_API_BASE = "https://api.telegram.org"
+_TELEGRAM_TOKEN_RE = re.compile(r"\A\d+:[A-Za-z0-9_-]+\Z")
 
 
 class TelegramDriver(BaseDriver):
@@ -32,7 +31,12 @@ class TelegramDriver(BaseDriver):
         chat_id: str | int | None = None,
         **kwargs: Any,
     ) -> None:
-        raw_token = (bot_token or token or "").strip()
+        raw_input = bot_token if bot_token is not None else token
+        if isinstance(raw_input, str) and any(
+            ord(ch) < 32 or ord(ch) == 127 for ch in raw_input
+        ):
+            raise ConfigurationError("TelegramDriver token must not contain control characters")
+        raw_token = (raw_input or "").strip()
         raw_chat = default_chat_id if default_chat_id is not None else chat_id
         super().__init__(
             bot_token=raw_token,
@@ -40,10 +44,12 @@ class TelegramDriver(BaseDriver):
             timeout=timeout,
             **kwargs,
         )
-        if not raw_token or ":" not in raw_token or not raw_token.split(":", 1)[0].isdigit():
-            raise ConfigurationError("TelegramDriver requires a valid bot token in '<bot_id>:<token>' format")
+        if not raw_token or not _TELEGRAM_TOKEN_RE.match(raw_token):
+            raise ConfigurationError(
+                "TelegramDriver requires a valid bot token in '<bot_id>:<token>' format")
         if raw_chat is None or str(raw_chat).strip() == "":
-            raise ConfigurationError("TelegramDriver requires a non-empty 'default_chat_id'")
+            raise ConfigurationError(
+                "TelegramDriver requires a non-empty 'default_chat_id'")
 
         self.bot_token = raw_token
         self.default_chat_id = str(raw_chat).strip()
@@ -88,7 +94,9 @@ class TelegramDriver(BaseDriver):
 
     def send(self, message: AlertMessage) -> bool:
         """Send message using Telegram's sendMessage endpoint."""
-        target_chat = str(message.target_channel or self.default_chat_id).strip()
+        self.last_error = None
+        target_chat = str(
+            message.target_channel or self.default_chat_id).strip()
 
         payload: dict[str, Any] = {
             "chat_id": target_chat,
@@ -113,6 +121,7 @@ class TelegramDriver(BaseDriver):
         if isinstance(data, dict):
             err_desc = data.get("description", "Unknown Telegram error")
             err_code = data.get("error_code", status)
+            self.last_error = f"{err_code}: {err_desc} ({self._diagnose_error(err_desc)})"
             logger.error(
                 "Telegram delivery to %s failed [%s]: %s (%s)",
                 target_chat,
@@ -121,43 +130,25 @@ class TelegramDriver(BaseDriver):
                 self._diagnose_error(err_desc),
             )
         else:
-            logger.error("Telegram delivery to %s failed [%d]: %s", target_chat, status, data)
+            self.last_error = f"HTTP {status}: {data}"
+            logger.error(
+                "Telegram delivery to %s failed [%d]: %s", target_chat, status, data)
         return False
 
-    def test_connection(self) -> dict[str, Any]:
+    def test_connection(self) -> tuple[bool, str]:
         """Verify bot token validity without posting a message."""
-        req = urllib.request.Request(self._get_me_url)
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8") or "{}")
+        status, data = self._http_get(self._get_me_url, timeout=self.timeout)
+        if status == 200 and isinstance(data, dict) and data.get("ok"):
+            bot_info = data.get("result", {})
+            username = bot_info.get("username")
+            name = f"@{username}" if username else bot_info.get(
+                "first_name") or "Telegram bot"
+            return True, f"Connected as {name}."
 
-            if data.get("ok"):
-                bot_info = data.get("result", {})
-                return {
-                    "ok": True,
-                    "driver": self.name,
-                    "status": "connected",
-                    "bot_id": bot_info.get("id"),
-                    "bot_name": bot_info.get("first_name"),
-                    "username": f"@{bot_info.get('username')}",
-                    "default_chat_id": self.default_chat_id,
-                }
-
+        if isinstance(data, dict):
             desc = data.get("description", "Authentication failed")
-            return {
-                "ok": False,
-                "driver": self.name,
-                "status": "auth_failed",
-                "error": desc,
-                "hint": self._diagnose_error(desc),
-            }
-        except Exception as exc:
-            return {
-                "ok": False,
-                "driver": self.name,
-                "status": "connection_error",
-                "error": str(exc),
-            }
+            return False, f"{desc}: {self._diagnose_error(desc)}"
+        return False, f"Connection error [{status}]: {data}"
 
     @staticmethod
     def _diagnose_error(desc: str) -> str:
