@@ -17,6 +17,8 @@ from unified_alerts.message import Alert, AlertAction, AlertField, AlertMessage
 
 _DRIVER_EXPORTS = {
     "ConsoleDriver": ("unified_alerts.drivers.console", "ConsoleDriver"),
+    "DiscordBotDriver": ("unified_alerts.drivers.discord_bot", "DiscordBotDriver"),
+    "DiscordWebhookDriver": ("unified_alerts.drivers.discord_webhook", "DiscordWebhookDriver"),
     "MemoryDriver": ("unified_alerts.drivers.memory", "MemoryDriver"),
     "SlackBotDriver": ("unified_alerts.drivers.slack_bot", "SlackBotDriver"),
     "SlackWebhookDriver": ("unified_alerts.drivers.slack_webhook", "SlackWebhookDriver"),
@@ -61,6 +63,8 @@ __all__ = [
     "AlertMessage",
     "ConsoleDriver",
     "DeliveryResult",
+    "DiscordBotDriver",
+    "DiscordWebhookDriver",
     "HTTPTransport",
     "MemoryDriver",
     "SlackBotDriver",

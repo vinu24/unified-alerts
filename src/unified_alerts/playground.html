@@ -16,10 +16,12 @@
                 <div class="tabs-container">
                     <input class="tab-input" type="radio" name="platform-tab" id="tab-slack" $slack_checked>
                     <input class="tab-input" type="radio" name="platform-tab" id="tab-telegram" $telegram_checked>
+                    <input class="tab-input" type="radio" name="platform-tab" id="tab-discord" $discord_checked>
 
                     <div class="tab-bar" role="tablist">
                         <label for="tab-slack" class="tab-label">Slack</label>
                         <label for="tab-telegram" class="tab-label">Telegram</label>
+                        <label for="tab-discord" class="tab-label">Discord</label>
                     </div>
 
                     <section class="tab-panel" id="panel-slack" aria-label="Slack configuration">
@@ -83,6 +85,50 @@
                             $telegram_message_fields
                             <button type="submit" class="btn-primary">Send via Telegram</button>
                         </form>
+                    </section>
+
+                    <section class="tab-panel" id="panel-discord" aria-label="Discord configuration">
+                        <div class="subtabs-container">
+                            <input class="subtab-input" type="radio" name="discord-mode-tab" id="subtab-discord-webhook" $discord_webhook_checked>
+                            <input class="subtab-input" type="radio" name="discord-mode-tab" id="subtab-discord-bot" $discord_bot_checked>
+
+                            <div class="subtab-bar">
+                                <label for="subtab-discord-webhook" class="subtab-label">Webhook URL</label>
+                                <label for="subtab-discord-bot" class="subtab-label">Bot Token + Channel ID</label>
+                            </div>
+
+                            <div class="subtab-panel" id="panel-discord-webhook">
+                                <form method="post" action="/" class="alert-form">
+                                    <input type="hidden" name="csrf_token" value="$csrf_token">
+                                    <input type="hidden" name="provider" value="discord_webhook">
+                                    <div class="field-group">
+                                        <label for="dw-url">Discord Incoming Webhook URL</label>
+                                        <input id="dw-url" name="webhook_url" type="password" autocomplete="off" required placeholder="https://discord.com/api/webhooks/123456789/...">
+                                    </div>
+                                    $discord_webhook_message_fields
+                                    <button type="submit" class="btn-primary">Send via Discord Webhook</button>
+                                </form>
+                            </div>
+
+                            <div class="subtab-panel" id="panel-discord-bot">
+                                <form method="post" action="/" class="alert-form">
+                                    <input type="hidden" name="csrf_token" value="$csrf_token">
+                                    <input type="hidden" name="provider" value="discord_bot">
+                                    <div class="field-row">
+                                        <div class="field-group">
+                                            <label for="db-token">Discord Bot Token</label>
+                                            <input id="db-token" name="token" type="password" autocomplete="off" required placeholder="MTIz...">
+                                        </div>
+                                        <div class="field-group">
+                                            <label for="db-channel">Channel Snowflake ID</label>
+                                            <input id="db-channel" name="channel_id" type="text" required placeholder="123456789012345678">
+                                        </div>
+                                    </div>
+                                    $discord_bot_message_fields
+                                    <button type="submit" class="btn-primary">Send via Discord Bot</button>
+                                </form>
+                            </div>
+                        </div>
                     </section>
                 </div>
             </section>

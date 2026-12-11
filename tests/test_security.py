@@ -8,6 +8,8 @@ from unified_alerts import Alert, AlertManager
 from unified_alerts.__main__ import create_dashboard_wsgi_app, create_preview_dashboard_manager
 from unified_alerts.dashboard import DASHBOARD_SECURITY_HEADERS, render_dashboard
 from unified_alerts.drivers.base import BaseDriver
+from unified_alerts.drivers.discord_bot import DiscordBotDriver
+from unified_alerts.drivers.discord_webhook import DiscordWebhookDriver
 from unified_alerts.drivers.http import MAX_RESPONSE_BYTES, HTTPTransport, redact_secrets
 from unified_alerts.drivers.slack_bot import SlackBotDriver
 from unified_alerts.drivers.slack_webhook import SlackWebhookDriver
@@ -92,25 +94,46 @@ class TestSecurityControls(unittest.TestCase):
             with self.subTest(bad_telegram=bad_telegram), self.assertRaises(ValueError):
                 TelegramDriver(bad_telegram, default_chat_id="-100123")
 
-    def test_slack_webhook_blocks_insecure_http_by_default(self):
+        for bad_discord in (
+            "MTIz.abc\r\nX-Injected: 1",
+            "MTIz.abc whitespace",
+            "no-dots-token",
+        ):
+            with self.subTest(bad_discord=bad_discord), self.assertRaises(ValueError):
+                DiscordBotDriver(bad_discord, default_channel_id="123456789012345678")
+
+        for bad_channel in ("123456/../../users/@me", "general", "12345\r\n"):
+            with self.subTest(bad_channel=bad_channel), self.assertRaises(ValueError):
+                DiscordBotDriver("MTIz.abc.xyz", default_channel_id=bad_channel)
+
+    def test_slack_and_discord_webhooks_block_insecure_http_by_default(self):
         with self.assertRaises(ValueError):
             SlackWebhookDriver("http://hooks.slack.com/services/T00/B00/X00")
 
         with self.assertRaises(ValueError):
             SlackWebhookDriver("file:///etc/passwd")
 
+        with self.assertRaises(ValueError):
+            DiscordWebhookDriver("http://discord.com/api/webhooks/123/secret")
+
+        with self.assertRaises(ValueError):
+            DiscordWebhookDriver("file:///etc/passwd")
+
     def test_redact_secrets_masks_all_credential_formats(self):
         raw = (
             "Failed calling https://api.telegram.org/bot12345:TG_SECRET_XYZ/sendMessage "
             "and https://hooks.slack.com/services/T11/B22/WEBHOOK_SECRET "
-            "with xoxb-111-222-SLACKSECRET and Bearer MY_BEARER_TOKEN"
+            "and https://discord.com/api/webhooks/999888/DISCORD_WEBHOOK_SECRET "
+            "with xoxb-111-222-SLACKSECRET, Bearer MY_BEARER_TOKEN, and Bot DISCORD_BOT_SECRET"
         )
         masked = redact_secrets(raw)
 
         self.assertNotIn("TG_SECRET_XYZ", masked)
         self.assertNotIn("WEBHOOK_SECRET", masked)
+        self.assertNotIn("DISCORD_WEBHOOK_SECRET", masked)
         self.assertNotIn("SLACKSECRET", masked)
         self.assertNotIn("MY_BEARER_TOKEN", masked)
+        self.assertNotIn("DISCORD_BOT_SECRET", masked)
         self.assertIn("***REDACTED***", masked)
 
     def test_manager_send_detailed_redacts_secrets_in_errors_and_dashboard(self):

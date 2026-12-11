@@ -43,6 +43,24 @@
                             <li>Open <strong>Playground &rarr; Telegram</strong> and enter the bot token and numeric Chat ID (e.g. <code>-1001234567890</code>).</li>
                         </ol>
                     </article>
+
+                    <article class="guide-step">
+                        <h3>Discord &mdash; Webhook URL</h3>
+                        <ol>
+                            <li>In Discord, open <strong>Channel Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook</strong>.</li>
+                            <li>Copy the webhook URL (<code>https://discord.com/api/webhooks/...</code>).</li>
+                            <li>Open <strong>Playground &rarr; Discord &rarr; Webhook URL</strong>, paste the URL, and send a rich Embed alert.</li>
+                        </ol>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>Discord &mdash; Bot Token + Channel ID</h3>
+                        <ol>
+                            <li>In the <strong>Discord Developer Portal</strong>, create an Application &rarr; Bot, copy its Bot Token, and invite it to your server with <strong>Send Messages</strong> &amp; <strong>Embed Links</strong>.</li>
+                            <li>Enable Discord Developer Mode, right-click the channel, and click <strong>Copy Channel ID</strong> (numeric snowflake).</li>
+                            <li>Open <strong>Playground &rarr; Discord &rarr; Bot Token + Channel ID</strong> to send rich embeds with clickable Link Buttons.</li>
+                        </ol>
+                    </article>
                 </div>
             </section>
 
@@ -106,6 +124,19 @@ mgr = AlertManager().register(
     as_default=True,
 )
 # Or set only TELEGRAM_BOT_TOKEN &amp; TELEGRAM_CHAT_ID in env</code></pre>
+                    </article>
+
+                    <article class="guide-step">
+                        <h3>Attach Only Discord (Webhook or Bot)</h3>
+                        <pre><code>from unified_alerts import AlertManager, DiscordWebhookDriver, DiscordBotDriver
+
+# Webhook
+mgr = AlertManager().register(
+    "discord",
+    DiscordWebhookDriver("https://discord.com/api/webhooks/..."),
+    as_default=True,
+)
+# Or Bot: DiscordBotDriver(bot_token="...", default_channel_id="123456789012345678")</code></pre>
                     </article>
                 </div>
                 <p class="guide-note">If multiple drivers are registered, you can still target a single platform per alert with <code>Alert.info("Backup OK").to_driver("telegram").send()</code>.</p>

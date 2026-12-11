@@ -104,14 +104,16 @@
 }
 
 #tab-slack:checked ~ .tab-bar label[for="tab-slack"],
-#tab-telegram:checked ~ .tab-bar label[for="tab-telegram"] {
+#tab-telegram:checked ~ .tab-bar label[for="tab-telegram"],
+#tab-discord:checked ~ .tab-bar label[for="tab-discord"] {
     background: white;
     color: #173c3a;
     border-bottom-color: #173c3a;
 }
 
 #tab-slack:checked ~ #panel-slack,
-#tab-telegram:checked ~ #panel-telegram {
+#tab-telegram:checked ~ #panel-telegram,
+#tab-discord:checked ~ #panel-discord {
     display: block;
 }
 
@@ -140,13 +142,17 @@
 }
 
 #subtab-webhook:checked ~ .subtab-bar label[for="subtab-webhook"],
-#subtab-bot:checked ~ .subtab-bar label[for="subtab-bot"] {
+#subtab-bot:checked ~ .subtab-bar label[for="subtab-bot"],
+#subtab-discord-webhook:checked ~ .subtab-bar label[for="subtab-discord-webhook"],
+#subtab-discord-bot:checked ~ .subtab-bar label[for="subtab-discord-bot"] {
     background: #173c3a;
     color: white;
 }
 
 #subtab-webhook:checked ~ #panel-slack-webhook,
-#subtab-bot:checked ~ #panel-slack-bot {
+#subtab-bot:checked ~ #panel-slack-bot,
+#subtab-discord-webhook:checked ~ #panel-discord-webhook,
+#subtab-discord-bot:checked ~ #panel-discord-bot {
     display: block;
 }
 

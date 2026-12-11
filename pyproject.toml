@@ -15,6 +15,7 @@ authors = [
 keywords = [
     "alerts",
     "notifications",
+    "discord",
     "slack",
     "telegram",
     "webhook",
@@ -61,6 +62,8 @@ packages = ["src/unified_alerts"]
 
 [project.entry-points."unified_alerts.drivers"]
 console = "unified_alerts.drivers.console:ConsoleDriver"
+discord_bot = "unified_alerts.drivers.discord_bot:DiscordBotDriver"
+discord_webhook = "unified_alerts.drivers.discord_webhook:DiscordWebhookDriver"
 memory = "unified_alerts.drivers.memory:MemoryDriver"
 slack_bot = "unified_alerts.drivers.slack_bot:SlackBotDriver"
 slack_webhook = "unified_alerts.drivers.slack_webhook:SlackWebhookDriver"

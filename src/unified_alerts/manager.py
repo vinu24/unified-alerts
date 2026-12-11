@@ -22,6 +22,8 @@ logger = logging.getLogger("unified_alerts")
 
 _BUILTIN_DRIVERS = {
     "console": ("unified_alerts.drivers.console", "ConsoleDriver"),
+    "discord_bot": ("unified_alerts.drivers.discord_bot", "DiscordBotDriver"),
+    "discord_webhook": ("unified_alerts.drivers.discord_webhook", "DiscordWebhookDriver"),
     "memory": ("unified_alerts.drivers.memory", "MemoryDriver"),
     "slack_bot": ("unified_alerts.drivers.slack_bot", "SlackBotDriver"),
     "slack_webhook": ("unified_alerts.drivers.slack_webhook", "SlackWebhookDriver"),
@@ -30,6 +32,9 @@ _BUILTIN_DRIVERS = {
 
 _DRIVER_ALIASES = {
     "bot": "slack_bot",
+    "discord": "discord_bot",
+    "discord_bot": "discord_bot",
+    "discord_webhook": "discord_webhook",
     "slack": "slack_bot",
     "slack_bot": "slack_bot",
     "webhook": "slack_webhook",
@@ -87,12 +92,20 @@ def create_driver(name: str, config: dict[str, Any]) -> BaseDriver | None:
     normalized_name = _DRIVER_ALIASES.get(name.lower(), name.lower())
     driver_config = {key: value for key,
                      value in config.items() if key != "type"}
-    if normalized_name == "slack_webhook":
+    if normalized_name in ("slack_webhook", "discord_webhook"):
         driver_config.setdefault("webhook_url", driver_config.pop("url", None))
         driver_config = {key: value for key,
                          value in driver_config.items() if value is not None}
     elif normalized_name == "slack_bot":
         driver_config.setdefault("bot_token", driver_config.pop("token", None))
+        driver_config = {key: value for key,
+                         value in driver_config.items() if value is not None}
+    elif normalized_name == "discord_bot":
+        driver_config.setdefault("bot_token", driver_config.pop("token", None))
+        channel_val = driver_config.pop("channel_id", None)
+        if channel_val is None:
+            channel_val = driver_config.pop("channel", None)
+        driver_config.setdefault("default_channel_id", channel_val)
         driver_config = {key: value for key,
                          value in driver_config.items() if value is not None}
     elif normalized_name == "telegram":
@@ -259,6 +272,22 @@ class AlertManager:
             })
             if driver:
                 manager.register("telegram", driver, as_default=True)
+
+        if discord_webhook := os.getenv("DISCORD_WEBHOOK_URL"):
+            driver = create_driver(
+                "discord_webhook", {"webhook_url": discord_webhook})
+            if driver:
+                manager.register("discord_webhook", driver, as_default=True)
+
+        discord_token = os.getenv("DISCORD_BOT_TOKEN")
+        discord_channel_id = os.getenv("DISCORD_CHANNEL_ID")
+        if discord_token and discord_channel_id:
+            driver = create_driver("discord_bot", {
+                "bot_token": discord_token,
+                "default_channel_id": discord_channel_id,
+            })
+            if driver:
+                manager.register("discord_bot", driver, as_default=True)
 
         # If nothing configured, default to console for safe local operation
         if not manager._drivers:

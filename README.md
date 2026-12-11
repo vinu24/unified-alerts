@@ -4,7 +4,7 @@
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/unified-alerts/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A lightweight, zero-dependency Python notification library providing a unified, fluent API for sending structured alerts to **Slack** (Incoming Webhooks and Bot API) and **Telegram** (Bot API).
+A lightweight, zero-dependency Python notification library providing a unified, fluent API for sending structured alerts to **Slack** (Incoming Webhooks and Bot API), **Telegram** (Bot API), and **Discord** (Incoming Webhooks and Bot REST API).
 
 Designed to integrate seamlessly into **Django**, **FastAPI**, **Flask**, or any standalone Python service or background worker.
 
@@ -18,6 +18,8 @@ Designed to integrate seamlessly into **Django**, **FastAPI**, **Flask**, or any
   - **Slack Incoming Webhook**: Simple channel-locked webhooks with structured Block Kit layouts.
   - **Slack Bot Token (`xoxb-`)**: Dynamic multi-channel routing with custom bot authentication (`chat.postMessage`).
   - **Telegram Bot API**: HTML message formatting with inline action URL buttons.
+  - **Discord Incoming Webhook**: Rich color-coded embeds with metadata fields and Markdown action links.
+  - **Discord Bot API**: Rich embeds + clickable Link Button components (`style: 5`) targeting any numeric channel snowflake ID.
   - **Console Driver**: Colorized local terminal output for debugging.
   - **Memory Driver**: In-memory message outbox for fast, isolated unit testing.
 - **Multi-Driver Dispatch**: Broadcast alerts to Slack and Telegram simultaneously.
@@ -122,6 +124,21 @@ unified-alerts send \
   --chat-id "-1001234567890" \
   --title "Deployment OK" \
   --text "Version 1.0.0 deployed"
+
+# Discord incoming webhook (interactive masked prompt)
+unified-alerts send \
+  --provider discord_webhook \
+  --prompt \
+  --title "Deployment OK" \
+  --text "Version 1.0.0 deployed"
+
+# Discord bot API
+export DISCORD_BOT_TOKEN="MTIz..."
+unified-alerts send \
+  --provider discord_bot \
+  --channel-id "123456789012345678" \
+  --title "Deployment OK" \
+  --text "Version 1.0.0 deployed"
 ```
 
 `send` never falls back to console, and `doctor` performs non-destructive credential checks (it does not spam webhook channels). Missing provider credentials or targets return a non-zero exit code.
@@ -152,6 +169,13 @@ export SLACK_CHANNEL="#alerts"
 # Telegram Bot API (Token + Chat ID)
 export TELEGRAM_BOT_TOKEN="123456789:ABC-DEF..."
 export TELEGRAM_CHAT_ID="-1001234567890"
+
+# Discord Incoming Webhook
+export DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/123456789/..."
+
+# OR Discord Bot API (Token + Channel Snowflake ID)
+export DISCORD_BOT_TOKEN="MTIz..."
+export DISCORD_CHANNEL_ID="123456789012345678"
 
 # Optional: Force local console mode during development
 export ALERTS_BACKEND="console"
@@ -398,6 +422,8 @@ Run unit tests locally using standard library `unittest`:
 # Run all tests
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
+
+For full local setup, CLI testing, and browser playground instructions, see [docs/running-locally.md](docs/running-locally.md).
 
 ---
 

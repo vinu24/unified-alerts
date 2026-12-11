@@ -41,4 +41,5 @@ htmlcov/
 *.swo
 test.txt
 
-docs/
+docs/*
+!docs/running-locally.md

@@ -97,6 +97,31 @@ class TestAlertManager(unittest.TestCase):
             self.assertIsNotNone(driver)
             self.assertIsInstance(driver, MemoryDriver)
 
+    def test_manager_from_env_and_configure_support_discord(self):
+        with patch.dict(
+            os.environ,
+            {
+                "DISCORD_WEBHOOK_URL": "https://discord.com/api/webhooks/12345/secret",
+                "DISCORD_BOT_TOKEN": "MTIz.abc.xyz",
+                "DISCORD_CHANNEL_ID": "987654321012345678",
+            },
+            clear=True,
+        ):
+            mgr = AlertManager.from_env()
+            self.assertIsNotNone(mgr.get_driver("discord_webhook"))
+            self.assertIsNotNone(mgr.get_driver("discord_bot"))
+
+        configured = AlertManager().configure({
+            "drivers": {
+                "discord": {
+                    "type": "discord_bot",
+                    "token": "MTIz.abc.xyz",
+                    "channel_id": "987654321012345678",
+                }
+            }
+        }, strict=True)
+        self.assertIsNotNone(configured.get_driver("discord"))
+
     def test_lazy_public_driver_export_does_not_import_until_requested(self):
         import unified_alerts
 

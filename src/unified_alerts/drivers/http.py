@@ -18,16 +18,20 @@ MAX_RESPONSE_BYTES = 1_048_576  # 1 MiB cap for API responses
 
 _TELEGRAM_BOT_URL_RE = re.compile(r"(https://api\.telegram\.org/bot)([^/\s]+)")
 _SLACK_WEBHOOK_RE = re.compile(r"(https://hooks\.slack\.com/services/)([^\s\"']+)")
+_DISCORD_WEBHOOK_RE = re.compile(
+    r"(https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/\d+/)([^\s\"'?]+)"
+)
 _SLACK_TOKEN_RE = re.compile(r"\b(xox[baprs])-[A-Za-z0-9-]+")
-_BEARER_RE = re.compile(r"(Bearer\s+)([^\s\"']+)", re.IGNORECASE)
+_AUTH_HEADER_RE = re.compile(r"\b(Bearer|Bot)\s+([^\s\"']+)", re.IGNORECASE)
 
 
 def redact_secrets(text: str) -> str:
-    """Mask webhook URLs, bot tokens, and bearer secrets in diagnostic messages."""
+    """Mask webhook URLs, bot tokens, and authorization secrets in diagnostic messages."""
     masked = _TELEGRAM_BOT_URL_RE.sub(r"\1***REDACTED***", text)
     masked = _SLACK_WEBHOOK_RE.sub(r"\1***REDACTED***", masked)
+    masked = _DISCORD_WEBHOOK_RE.sub(r"\1***REDACTED***", masked)
     masked = _SLACK_TOKEN_RE.sub(r"\1-***REDACTED***", masked)
-    return _BEARER_RE.sub(r"\1***REDACTED***", masked)
+    return _AUTH_HEADER_RE.sub(r"\1 ***REDACTED***", masked)
 
 
 redact_url_secrets = redact_secrets
@@ -37,14 +41,20 @@ def _has_control_chars(value: str) -> bool:
     return any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
 
 
-def _validate_http_url(url: str) -> str:
+def validate_http_url(url: str, *, require_https: bool = False) -> str:
+    """Validate that a URL is well-formed http(s) without control characters."""
     cleaned = (url or "").strip()
     if not cleaned or _has_control_chars(cleaned):
         raise ValueError("URL must be a non-empty http(s) URL without control characters")
     parsed = urlsplit(cleaned)
-    if parsed.scheme not in ("https", "http") or not parsed.netloc:
-        raise ValueError("Only http and https URLs with a valid host are permitted")
+    allowed = ("https",) if require_https else ("https", "http")
+    if parsed.scheme not in allowed or not parsed.netloc:
+        scheme_msg = "https" if require_https else "http and https"
+        raise ValueError(f"Only {scheme_msg} URLs with a valid host are permitted")
     return cleaned
+
+
+_validate_http_url = validate_http_url
 
 
 def _validate_headers(headers: dict[str, str]) -> dict[str, str]:

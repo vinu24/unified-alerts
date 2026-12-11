@@ -59,6 +59,34 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertEqual(exit_code, 2)
         self.assertIn("Missing Slack channel", output.getvalue())
 
+    def test_doctor_and_send_support_discord(self):
+        doctor_out = StringIO()
+        with (
+            patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "MTIz.abc.xyz"}, clear=True),
+            redirect_stdout(doctor_out),
+        ):
+            exit_code = main(["doctor"])
+        self.assertEqual(exit_code, 2)
+        self.assertIn("Missing Discord channel ID", doctor_out.getvalue())
+
+        send_out = StringIO()
+        with (
+            patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "MTIz.abc.xyz"}, clear=True),
+            patch("unified_alerts.drivers.discord_bot.DiscordBotDriver.send", return_value=True),
+            redirect_stdout(send_out),
+        ):
+            exit_code = main([
+                "send",
+                "--provider",
+                "discord_bot",
+                "--channel-id",
+                "123456789012345678",
+                "--title",
+                "Discord Test",
+            ])
+        self.assertEqual(exit_code, 0)
+        self.assertIn("[SENT] discord_bot", send_out.getvalue())
+
     def test_send_rejects_secret_cli_flags(self):
         with self.assertRaises(SystemExit) as raised:
             main([
@@ -227,6 +255,7 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertIn("Webhook URL", body)
         self.assertIn("Bot Token + Channel", body)
         self.assertIn("Telegram", body)
+        self.assertIn("Discord", body)
 
         match = re.search(r'name="csrf_token" value="([^"]+)"', body)
         self.assertIsNotNone(match)
@@ -299,6 +328,7 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertIn("Install &amp; Attach Only One Platform", guide_html)
         self.assertIn("Attach Only Telegram", guide_html)
         self.assertIn("Attach &amp; Configure the Dashboard", guide_html)
+        self.assertIn("Attach Only Discord", guide_html)
         self.assertIn("Integrate Into Your Python Project", guide_html)
         self.assertIn('href="/how-to"', body)
 

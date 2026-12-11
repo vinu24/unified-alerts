@@ -14,6 +14,8 @@ from unified_alerts.dashboard import (
     render_delivery_rows,
     render_summary,
 )
+from unified_alerts.drivers.discord_bot import DiscordBotDriver
+from unified_alerts.drivers.discord_webhook import DiscordWebhookDriver
 from unified_alerts.drivers.http import redact_secrets
 from unified_alerts.drivers.slack_bot import SlackBotDriver
 from unified_alerts.drivers.slack_webhook import SlackWebhookDriver
@@ -24,7 +26,13 @@ from unified_alerts.manager import AlertManager
 from unified_alerts.message import AlertMessage
 
 MAX_FORM_BYTES = 65_536
-_VALID_TABS = ("slack_webhook", "slack_bot", "telegram")
+_VALID_TABS = (
+    "slack_webhook",
+    "slack_bot",
+    "telegram",
+    "discord_webhook",
+    "discord_bot",
+)
 
 
 def _render_message_fields(prefix: str) -> str:
@@ -96,12 +104,15 @@ def render_playground(
     active_tab: str = "slack_webhook",
     notice: tuple[bool, str] | None = None,
 ) -> str:
-    """Render the tabbed Slack/Telegram test UI and session-local delivery results."""
+    """Render the tabbed Slack/Telegram/Discord test UI and session delivery results."""
     tab = active_tab if active_tab in _VALID_TABS else "slack_webhook"
     slack_checked = "checked" if tab in ("slack_webhook", "slack_bot") else ""
     telegram_checked = "checked" if tab == "telegram" else ""
+    discord_checked = "checked" if tab in ("discord_webhook", "discord_bot") else ""
     webhook_checked = "checked" if tab != "slack_bot" else ""
     bot_checked = "checked" if tab == "slack_bot" else ""
+    discord_webhook_checked = "checked" if tab != "discord_bot" else ""
+    discord_bot_checked = "checked" if tab == "discord_bot" else ""
 
     notice_html = ""
     if notice is not None:
@@ -120,12 +131,17 @@ def render_playground(
         notice=notice_html,
         slack_checked=slack_checked,
         telegram_checked=telegram_checked,
+        discord_checked=discord_checked,
         webhook_checked=webhook_checked,
         bot_checked=bot_checked,
+        discord_webhook_checked=discord_webhook_checked,
+        discord_bot_checked=discord_bot_checked,
         csrf_token=escape(csrf_token, quote=True),
         webhook_message_fields=_render_message_fields("sw"),
         bot_message_fields=_render_message_fields("sb"),
         telegram_message_fields=_render_message_fields("tg"),
+        discord_webhook_message_fields=_render_message_fields("dw"),
+        discord_bot_message_fields=_render_message_fields("db"),
         summary=render_summary(view),
         rows=render_delivery_rows(view),
     )
@@ -189,6 +205,13 @@ def _dispatch_from_form(
             token = (form.get("token") or "").strip()
             channel = (form.get("channel") or "").strip()
             driver = SlackBotDriver(bot_token=token, default_channel=channel)
+        elif provider == "discord_webhook":
+            webhook_url = (form.get("webhook_url") or "").strip()
+            driver = DiscordWebhookDriver(webhook_url)
+        elif provider == "discord_bot":
+            token = (form.get("token") or "").strip()
+            channel_id = (form.get("channel_id") or "").strip()
+            driver = DiscordBotDriver(bot_token=token, default_channel_id=channel_id)
         else:
             token = (form.get("token") or "").strip()
             chat_id = (form.get("chat_id") or "").strip()
