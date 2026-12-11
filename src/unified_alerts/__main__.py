@@ -13,9 +13,54 @@ from unified_alerts.drivers.base import BaseDriver
 from unified_alerts.drivers.console import ConsoleDriver
 from unified_alerts.drivers.memory import MemoryDriver
 from unified_alerts.exceptions import ConfigurationError
-from unified_alerts.manager import AlertManager
+from unified_alerts.manager import PROVIDER_SPECS, AlertManager, create_driver
 from unified_alerts.message import Alert
 from unified_alerts.playground import create_playground_wsgi_app
+
+_LIVE_CLI_METADATA: dict[str, dict[str, object]] = {
+    "slack_webhook": {
+        "secret_label": "Slack incoming webhook URL",
+        "secret_desc": "Slack webhook URL",
+    },
+    "slack_bot": {
+        "secret_label": "Slack bot token (xoxb-...)",
+        "secret_desc": "Slack bot token",
+        "target_label": "Slack channel",
+        "target_flags": ("--channel",),
+        "target_arg": "channel",
+    },
+    "telegram": {
+        "secret_label": "Telegram bot token",
+        "secret_desc": "Telegram bot token",
+        "target_label": "Telegram chat ID",
+        "target_flags": ("--chat-id",),
+        "target_arg": "chat_id",
+    },
+    "discord_webhook": {
+        "secret_label": "Discord incoming webhook URL",
+        "secret_desc": "Discord webhook URL",
+    },
+    "discord_bot": {
+        "secret_label": "Discord bot token",
+        "secret_desc": "Discord bot token",
+        "target_label": "Discord channel ID",
+        "target_flags": ("--channel-id", "--channel"),
+        "target_arg": "channel_id",
+    },
+    "google_chat_webhook": {
+        "secret_label": "Google Chat incoming webhook URL",
+        "secret_desc": "Google Chat webhook URL",
+    },
+    "google_chat_bot": {
+        "secret_label": "Google Chat Bearer token",
+        "secret_desc": "Google Chat Bearer token",
+        "target_label": "Google Chat space ID",
+        "target_flags": ("--space-id", "--channel"),
+        "target_arg": "space_id",
+    },
+}
+_LIVE_PROVIDER_NAMES = tuple(_LIVE_CLI_METADATA)
+_SPEC_MAP = {spec.name: spec for spec in PROVIDER_SPECS}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -84,7 +129,7 @@ def add_provider_arguments(
 ) -> None:
     parser.add_argument(
         "--provider",
-        choices=("slack_webhook", "slack_bot", "telegram", "discord_webhook", "discord_bot"),
+        choices=_LIVE_PROVIDER_NAMES,
         required=provider_required,
         help="Provider to test",
     )
@@ -101,6 +146,7 @@ def add_provider_arguments(
     parser.add_argument("--channel", help="Slack channel name or channel ID")
     parser.add_argument("--channel-id", help="Discord numeric channel snowflake ID")
     parser.add_argument("--chat-id", help="Telegram chat ID")
+    parser.add_argument("--space-id", help="Google Chat space ID (e.g. AAAA... or spaces/AAAA...)")
 
 
 def _level_alert(level: str, title: str, text: str):
@@ -138,6 +184,22 @@ def _resolve_secret(
     return None
 
 
+def _instantiate_cli_driver(
+    provider_name: str,
+    secret: str,
+    target: str | None = None,
+):
+    spec = _SPEC_MAP[provider_name]
+    cfg: dict[str, object] = {}
+    if spec.url_key:
+        cfg[spec.url_key] = secret
+    elif spec.auth_kwarg:
+        cfg[spec.auth_kwarg] = secret
+    if spec.target_key and target is not None:
+        cfg[spec.target_key] = target
+    return create_driver(provider_name, cfg)
+
+
 def _build_live_manager(args: argparse.Namespace) -> tuple[AlertManager | None, str | None]:
     manager = AlertManager()
     provider = args.provider
@@ -146,152 +208,58 @@ def _build_live_manager(args: argparse.Namespace) -> tuple[AlertManager | None, 
 
     try:
         if provider is None:
-            webhook_url = os.getenv("SLACK_WEBHOOK_URL")
-            bot_token = os.getenv("SLACK_BOT_TOKEN")
-            slack_channel = os.getenv("SLACK_CHANNEL")
-            telegram_token = os.getenv("TELEGRAM_BOT_TOKEN")
-            telegram_chat = os.getenv("TELEGRAM_CHAT_ID")
-            discord_webhook = os.getenv("DISCORD_WEBHOOK_URL")
-            discord_token = os.getenv("DISCORD_BOT_TOKEN")
-            discord_channel_id = os.getenv("DISCORD_CHANNEL_ID")
+            for name, meta in _LIVE_CLI_METADATA.items():
+                spec = _SPEC_MAP[name]
+                secret = os.getenv(spec.env_credential or "")
+                if not secret:
+                    continue
+                target: str | None = None
+                if spec.env_target:
+                    target = os.getenv(spec.env_target)
+                    if not target:
+                        target_label = meta["target_label"]
+                        return (
+                            None,
+                            f"Missing {target_label} for {spec.env_credential}. "
+                            f"Set {spec.env_target}.",
+                        )
+                if driver := _instantiate_cli_driver(name, secret, target):
+                    manager.register(name, driver, as_default=True)
 
-            if bot_token and not slack_channel:
-                return None, "Missing Slack channel for SLACK_BOT_TOKEN. Set SLACK_CHANNEL."
-            if discord_token and not discord_channel_id:
-                return (
-                    None,
-                    "Missing Discord channel ID for DISCORD_BOT_TOKEN. Set DISCORD_CHANNEL_ID.",
-                )
-
-            if webhook_url:
-                from unified_alerts.drivers.slack_webhook import SlackWebhookDriver
-                manager.register("slack_webhook", SlackWebhookDriver(
-                    webhook_url), as_default=True)
-            if bot_token and slack_channel:
-                from unified_alerts.drivers.slack_bot import SlackBotDriver
-                manager.register("slack_bot", SlackBotDriver(
-                    bot_token=bot_token, default_channel=slack_channel), as_default=True)
-            if telegram_token and telegram_chat:
-                from unified_alerts.drivers.telegram import TelegramDriver
-                manager.register("telegram", TelegramDriver(
-                    bot_token=telegram_token, default_chat_id=telegram_chat), as_default=True)
-            if discord_webhook:
-                from unified_alerts.drivers.discord_webhook import DiscordWebhookDriver
-                manager.register("discord_webhook", DiscordWebhookDriver(
-                    discord_webhook), as_default=True)
-            if discord_token and discord_channel_id:
-                from unified_alerts.drivers.discord_bot import DiscordBotDriver
-                manager.register(
-                    "discord_bot",
-                    DiscordBotDriver(
-                        bot_token=discord_token,
-                        default_channel_id=discord_channel_id,
-                    ),
-                    as_default=True,
-                )
-
-            has_live = any(
-                manager.get_driver(name) is not None
-                for name in (
-                    "slack_webhook",
-                    "slack_bot",
-                    "telegram",
-                    "discord_webhook",
-                    "discord_bot",
-                )
-            )
+            has_live = any(manager.get_driver(name) is not None for name in _LIVE_PROVIDER_NAMES)
             return (manager if has_live else None), None
 
-        if provider == "slack_webhook":
-            webhook_url = _resolve_secret(
-                "SLACK_WEBHOOK_URL",
-                "Slack incoming webhook URL",
-                prompt=prompt,
-                from_stdin=from_stdin,
+        spec = _SPEC_MAP[provider]
+        meta = _LIVE_CLI_METADATA[provider]
+        secret = _resolve_secret(
+            spec.env_credential or "",
+            str(meta["secret_label"]),
+            prompt=prompt,
+            from_stdin=from_stdin,
+        )
+        if not secret:
+            return None, (
+                f"Missing {meta['secret_desc']}. Export {spec.env_credential}, "
+                "pass --prompt, or pipe via --secret-stdin."
             )
-            if not webhook_url:
-                return None, (
-                    "Missing Slack webhook URL. Export SLACK_WEBHOOK_URL, pass --prompt, "
-                    "or pipe via --secret-stdin."
-                )
-            from unified_alerts.drivers.slack_webhook import SlackWebhookDriver
-            manager.register("slack_webhook", SlackWebhookDriver(
-                webhook_url), as_default=True)
 
-        elif provider == "slack_bot":
-            token = _resolve_secret(
-                "SLACK_BOT_TOKEN",
-                "Slack bot token (xoxb-...)",
-                prompt=prompt,
-                from_stdin=from_stdin,
-            )
-            channel = args.channel or os.getenv("SLACK_CHANNEL")
-            if not token:
-                return None, (
-                    "Missing Slack bot token. Export SLACK_BOT_TOKEN, pass --prompt, "
-                    "or pipe via --secret-stdin."
+        target_val: str | None = None
+        if spec.target_key:
+            target_arg = str(meta["target_arg"])
+            target_val = getattr(args, target_arg, None)
+            if not target_val and target_arg in ("channel_id", "space_id"):
+                target_val = getattr(args, "channel", None)
+            if not target_val and spec.env_target:
+                target_val = os.getenv(spec.env_target)
+            if not target_val:
+                primary_flag = tuple(meta["target_flags"])[0]
+                return (
+                    None,
+                    f"Missing {meta['target_label']}. Use {primary_flag} or {spec.env_target}.",
                 )
-            if not channel:
-                return None, "Missing Slack channel. Use --channel or SLACK_CHANNEL."
-            from unified_alerts.drivers.slack_bot import SlackBotDriver
-            manager.register("slack_bot", SlackBotDriver(
-                bot_token=token, default_channel=channel), as_default=True)
 
-        elif provider == "telegram":
-            token = _resolve_secret(
-                "TELEGRAM_BOT_TOKEN",
-                "Telegram bot token",
-                prompt=prompt,
-                from_stdin=from_stdin,
-            )
-            chat_id = args.chat_id or os.getenv("TELEGRAM_CHAT_ID")
-            if not token:
-                return None, (
-                    "Missing Telegram bot token. Export TELEGRAM_BOT_TOKEN, pass --prompt, "
-                    "or pipe via --secret-stdin."
-                )
-            if not chat_id:
-                return None, "Missing Telegram chat ID. Use --chat-id or TELEGRAM_CHAT_ID."
-            from unified_alerts.drivers.telegram import TelegramDriver
-            manager.register("telegram", TelegramDriver(
-                bot_token=token, default_chat_id=chat_id), as_default=True)
-
-        elif provider == "discord_webhook":
-            webhook_url = _resolve_secret(
-                "DISCORD_WEBHOOK_URL",
-                "Discord incoming webhook URL",
-                prompt=prompt,
-                from_stdin=from_stdin,
-            )
-            if not webhook_url:
-                return None, (
-                    "Missing Discord webhook URL. Export DISCORD_WEBHOOK_URL, pass --prompt, "
-                    "or pipe via --secret-stdin."
-                )
-            from unified_alerts.drivers.discord_webhook import DiscordWebhookDriver
-            manager.register("discord_webhook", DiscordWebhookDriver(
-                webhook_url), as_default=True)
-
-        elif provider == "discord_bot":
-            token = _resolve_secret(
-                "DISCORD_BOT_TOKEN",
-                "Discord bot token",
-                prompt=prompt,
-                from_stdin=from_stdin,
-            )
-            channel_id = args.channel_id or args.channel or os.getenv("DISCORD_CHANNEL_ID")
-            if not token:
-                return None, (
-                    "Missing Discord bot token. Export DISCORD_BOT_TOKEN, pass --prompt, "
-                    "or pipe via --secret-stdin."
-                )
-            if not channel_id:
-                return None, (
-                    "Missing Discord channel ID. Use --channel-id or DISCORD_CHANNEL_ID."
-                )
-            from unified_alerts.drivers.discord_bot import DiscordBotDriver
-            manager.register("discord_bot", DiscordBotDriver(
-                bot_token=token, default_channel_id=channel_id), as_default=True)
+        if driver := _instantiate_cli_driver(provider, secret, target_val):
+            manager.register(provider, driver, as_default=True)
     except ConfigurationError as exc:
         return None, str(exc)
 

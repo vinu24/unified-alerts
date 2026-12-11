@@ -87,6 +87,37 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertIn("[SENT] discord_bot", send_out.getvalue())
 
+    def test_doctor_and_send_support_google_chat(self):
+        doctor_out = StringIO()
+        with (
+            patch.dict(os.environ, {"GOOGLE_CHAT_BOT_TOKEN": "ya29.test"}, clear=True),
+            redirect_stdout(doctor_out),
+        ):
+            exit_code = main(["doctor"])
+        self.assertEqual(exit_code, 2)
+        self.assertIn("Missing Google Chat space ID", doctor_out.getvalue())
+
+        send_out = StringIO()
+        with (
+            patch.dict(os.environ, {"GOOGLE_CHAT_BOT_TOKEN": "ya29.test"}, clear=True),
+            patch(
+                "unified_alerts.drivers.google_chat_bot.GoogleChatBotDriver.send",
+                return_value=True,
+            ),
+            redirect_stdout(send_out),
+        ):
+            exit_code = main([
+                "send",
+                "--provider",
+                "google_chat_bot",
+                "--space-id",
+                "AAAA111",
+                "--title",
+                "Google Chat Test",
+            ])
+        self.assertEqual(exit_code, 0)
+        self.assertIn("[SENT] google_chat_bot", send_out.getvalue())
+
     def test_send_rejects_secret_cli_flags(self):
         with self.assertRaises(SystemExit) as raised:
             main([
@@ -256,6 +287,7 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertIn("Bot Token + Channel", body)
         self.assertIn("Telegram", body)
         self.assertIn("Discord", body)
+        self.assertIn("Google Chat", body)
 
         match = re.search(r'name="csrf_token" value="([^"]+)"', body)
         self.assertIsNotNone(match)
@@ -323,12 +355,12 @@ class TestStandaloneCLI(unittest.TestCase):
         self.assertEqual(guide_captured["status"], "200 OK")
         self.assertIn("content-security-policy", guide_captured["headers"])
         self.assertIn("How-To Guide", guide_html)
-        self.assertIn("Incoming Webhook", guide_html)
+        self.assertIn("Webhook URL", guide_html)
         self.assertIn("Bot Token + Channel", guide_html)
         self.assertIn("Install &amp; Attach Only One Platform", guide_html)
-        self.assertIn("Attach Only Telegram", guide_html)
+        self.assertIn("Open Slack Webhook in Playground", guide_html)
+        self.assertIn("Open Google Chat Webhook in Playground", guide_html)
         self.assertIn("Attach &amp; Configure the Dashboard", guide_html)
-        self.assertIn("Attach Only Discord", guide_html)
         self.assertIn("Integrate Into Your Python Project", guide_html)
         self.assertIn('href="/how-to"', body)
 

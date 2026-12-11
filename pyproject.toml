@@ -16,6 +16,7 @@ keywords = [
     "alerts",
     "notifications",
     "discord",
+    "google-chat",
     "slack",
     "telegram",
     "webhook",
@@ -64,6 +65,8 @@ packages = ["src/unified_alerts"]
 console = "unified_alerts.drivers.console:ConsoleDriver"
 discord_bot = "unified_alerts.drivers.discord_bot:DiscordBotDriver"
 discord_webhook = "unified_alerts.drivers.discord_webhook:DiscordWebhookDriver"
+google_chat_bot = "unified_alerts.drivers.google_chat_bot:GoogleChatBotDriver"
+google_chat_webhook = "unified_alerts.drivers.google_chat_webhook:GoogleChatWebhookDriver"
 memory = "unified_alerts.drivers.memory:MemoryDriver"
 slack_bot = "unified_alerts.drivers.slack_bot:SlackBotDriver"
 slack_webhook = "unified_alerts.drivers.slack_webhook:SlackWebhookDriver"

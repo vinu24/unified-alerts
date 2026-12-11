@@ -10,6 +10,8 @@ from unified_alerts.dashboard import DASHBOARD_SECURITY_HEADERS, render_dashboar
 from unified_alerts.drivers.base import BaseDriver
 from unified_alerts.drivers.discord_bot import DiscordBotDriver
 from unified_alerts.drivers.discord_webhook import DiscordWebhookDriver
+from unified_alerts.drivers.google_chat_bot import GoogleChatBotDriver
+from unified_alerts.drivers.google_chat_webhook import GoogleChatWebhookDriver
 from unified_alerts.drivers.http import MAX_RESPONSE_BYTES, HTTPTransport, redact_secrets
 from unified_alerts.drivers.slack_bot import SlackBotDriver
 from unified_alerts.drivers.slack_webhook import SlackWebhookDriver
@@ -106,7 +108,26 @@ class TestSecurityControls(unittest.TestCase):
             with self.subTest(bad_channel=bad_channel), self.assertRaises(ValueError):
                 DiscordBotDriver("MTIz.abc.xyz", default_channel_id=bad_channel)
 
-    def test_slack_and_discord_webhooks_block_insecure_http_by_default(self):
+        for bad_gchat_token in ("ya29.abc\r\nX-Evil: 1", "ya29.abc space", ""):
+            with self.subTest(bad_gchat_token=bad_gchat_token), self.assertRaises(ValueError):
+                GoogleChatBotDriver(bad_gchat_token, default_space_id="AAAA123")
+
+        for bad_space in ("spaces/AAAA/../secret", "AAAA?extra=1", "AAAA\r\n", ""):
+            with self.subTest(bad_space=bad_space), self.assertRaises(ValueError):
+                GoogleChatBotDriver("ya29.validtoken", default_space_id=bad_space)
+
+    def test_http_transport_enforces_total_timeout_deadline(self):
+        transport = HTTPTransport(retry_attempts=3, retry_backoff=2.0, total_timeout=0.05)
+
+        with patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")) as mock_open:
+            status, detail = transport.post("https://example.com/hook", {"ok": True})
+
+        self.assertEqual(status, 0)
+        self.assertIn("timed out", detail)
+        # Deadline budget stops retries before sleeping for 2.0s backoff
+        self.assertEqual(mock_open.call_count, 1)
+
+    def test_slack_discord_and_google_chat_webhooks_block_insecure_http_by_default(self):
         with self.assertRaises(ValueError):
             SlackWebhookDriver("http://hooks.slack.com/services/T00/B00/X00")
 
@@ -119,11 +140,20 @@ class TestSecurityControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             DiscordWebhookDriver("file:///etc/passwd")
 
+        with self.assertRaises(ValueError):
+            GoogleChatWebhookDriver(
+                "http://chat.googleapis.com/v1/spaces/AAAA/messages?key=K&token=T"
+            )
+
+        with self.assertRaises(ValueError):
+            GoogleChatWebhookDriver("file:///etc/passwd")
+
     def test_redact_secrets_masks_all_credential_formats(self):
         raw = (
             "Failed calling https://api.telegram.org/bot12345:TG_SECRET_XYZ/sendMessage "
             "and https://hooks.slack.com/services/T11/B22/WEBHOOK_SECRET "
             "and https://discord.com/api/webhooks/999888/DISCORD_WEBHOOK_SECRET "
+            "and https://chat.googleapis.com/v1/spaces/S1/messages?key=GCHAT_KEY&token=GCHAT_TOK "
             "with xoxb-111-222-SLACKSECRET, Bearer MY_BEARER_TOKEN, and Bot DISCORD_BOT_SECRET"
         )
         masked = redact_secrets(raw)
@@ -131,6 +161,8 @@ class TestSecurityControls(unittest.TestCase):
         self.assertNotIn("TG_SECRET_XYZ", masked)
         self.assertNotIn("WEBHOOK_SECRET", masked)
         self.assertNotIn("DISCORD_WEBHOOK_SECRET", masked)
+        self.assertNotIn("GCHAT_KEY", masked)
+        self.assertNotIn("GCHAT_TOK", masked)
         self.assertNotIn("SLACKSECRET", masked)
         self.assertNotIn("MY_BEARER_TOKEN", masked)
         self.assertNotIn("DISCORD_BOT_SECRET", masked)

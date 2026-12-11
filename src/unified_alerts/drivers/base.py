@@ -17,6 +17,8 @@ class BaseDriver(ABC):
     def __init__(self, **kwargs: Any) -> None:
         self.retry_attempts = int(kwargs.pop("retry_attempts", 2))
         self.retry_backoff = float(kwargs.pop("retry_backoff", 0.5))
+        raw_total_timeout = kwargs.pop("total_timeout", None)
+        self.total_timeout = float(raw_total_timeout) if raw_total_timeout is not None else None
         if self.retry_attempts < 0 or self.retry_backoff < 0:
             raise ValueError(
                 "retry_attempts and retry_backoff must be non-negative")
@@ -29,6 +31,7 @@ class BaseDriver(ABC):
             self.transport = HTTPTransport(
                 retry_attempts=self.retry_attempts,
                 retry_backoff=self.retry_backoff,
+                total_timeout=self.total_timeout,
             )
 
     def _http_post(

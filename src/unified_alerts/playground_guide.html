@@ -13,54 +13,122 @@
         <main class="guide-main">
             <section class="guide-card">
                 <h2>1. Test Credentials Directly in the Web Playground</h2>
-                <p>Use the <a href="/">Playground</a> tab to verify your Slack or Telegram credentials before touching any application code. Submitted tokens are used once in memory and discarded immediately after dispatch; session results clear whenever you click <strong>Clear Session Results</strong> or stop the server.</p>
+                <p>Select a platform tab below to see how to get credentials and test them in the <a href="/">Playground</a>. Submitted secrets stay in memory for a single request and are never saved.</p>
 
-                <div class="guide-grid">
-                    <article class="guide-step">
-                        <h3>Slack &mdash; Incoming Webhook</h3>
-                        <ol>
-                            <li>In Slack, open <strong>Apps &rarr; Incoming Webhooks</strong> and create a webhook for your target channel.</li>
-                            <li>Copy the HTTPS URL (<code>https://hooks.slack.com/services/...</code>).</li>
-                            <li>Open <strong>Playground &rarr; Slack &rarr; Webhook URL</strong>, paste the URL, fill in Title &amp; Message, and click <strong>Send via Slack Webhook</strong>.</li>
-                        </ol>
-                    </article>
+                <div class="guide-tabs">
+                    <div class="tabs-container">
+                        <input class="tab-input" type="radio" name="g1-platform" id="g1-tab-slack" checked>
+                        <input class="tab-input" type="radio" name="g1-platform" id="g1-tab-telegram">
+                        <input class="tab-input" type="radio" name="g1-platform" id="g1-tab-discord">
+                        <input class="tab-input" type="radio" name="g1-platform" id="g1-tab-gchat">
 
-                    <article class="guide-step">
-                        <h3>Slack &mdash; Bot Token + Channel</h3>
-                        <ol>
-                            <li>Create a Slack App under <strong>OAuth &amp; Permissions</strong>, grant <code>chat:write</code>, and install it to your workspace.</li>
-                            <li>Copy the Bot User OAuth Token (<code>xoxb-...</code>).</li>
-                            <li>Invite the bot into the channel with <code>/invite @your_bot</code>.</li>
-                            <li>Open <strong>Playground &rarr; Slack &rarr; Bot Token + Channel</strong> and enter the token plus channel name (<code>#alerts</code>) or channel ID (<code>C09QZ689K5X</code>).</li>
-                        </ol>
-                    </article>
+                        <div class="tab-bar" role="tablist">
+                            <label for="g1-tab-slack" class="tab-label">Slack</label>
+                            <label for="g1-tab-telegram" class="tab-label">Telegram</label>
+                            <label for="g1-tab-discord" class="tab-label">Discord</label>
+                            <label for="g1-tab-gchat" class="tab-label">Google Chat</label>
+                        </div>
 
-                    <article class="guide-step">
-                        <h3>Telegram &mdash; Bot Token + Chat ID</h3>
-                        <ol>
-                            <li>Message <code>@BotFather</code> on Telegram with <code>/newbot</code> and copy the token (<code>&lt;bot_id&gt;:&lt;secret&gt;</code>).</li>
-                            <li>Add your bot to your target group or channel (promote to admin for channels) or send it a direct message.</li>
-                            <li>Open <strong>Playground &rarr; Telegram</strong> and enter the bot token and numeric Chat ID (e.g. <code>-1001234567890</code>).</li>
-                        </ol>
-                    </article>
+                        <section class="tab-panel" id="g1-panel-slack">
+                            <div class="subtabs-container">
+                                <input class="subtab-input" type="radio" name="g1-slack-mode" id="g1-sub-slack-webhook" checked>
+                                <input class="subtab-input" type="radio" name="g1-slack-mode" id="g1-sub-slack-bot">
 
-                    <article class="guide-step">
-                        <h3>Discord &mdash; Webhook URL</h3>
-                        <ol>
-                            <li>In Discord, open <strong>Channel Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook</strong>.</li>
-                            <li>Copy the webhook URL (<code>https://discord.com/api/webhooks/...</code>).</li>
-                            <li>Open <strong>Playground &rarr; Discord &rarr; Webhook URL</strong>, paste the URL, and send a rich Embed alert.</li>
-                        </ol>
-                    </article>
+                                <div class="subtab-bar">
+                                    <label for="g1-sub-slack-webhook" class="subtab-label">Webhook URL</label>
+                                    <label for="g1-sub-slack-bot" class="subtab-label">Bot Token + Channel</label>
+                                </div>
 
-                    <article class="guide-step">
-                        <h3>Discord &mdash; Bot Token + Channel ID</h3>
-                        <ol>
-                            <li>In the <strong>Discord Developer Portal</strong>, create an Application &rarr; Bot, copy its Bot Token, and invite it to your server with <strong>Send Messages</strong> &amp; <strong>Embed Links</strong>.</li>
-                            <li>Enable Discord Developer Mode, right-click the channel, and click <strong>Copy Channel ID</strong> (numeric snowflake).</li>
-                            <li>Open <strong>Playground &rarr; Discord &rarr; Bot Token + Channel ID</strong> to send rich embeds with clickable Link Buttons.</li>
-                        </ol>
-                    </article>
+                                <div class="subtab-panel" id="g1-panel-slack-webhook">
+                                    <ol class="guide-steps-list">
+                                        <li>In Slack, open <strong>Apps &rarr; Incoming Webhooks</strong> and create a webhook for your channel.</li>
+                                        <li>Copy the HTTPS URL (<code>https://hooks.slack.com/services/...</code>).</li>
+                                        <li>Paste the URL into <strong>Slack &rarr; Webhook URL</strong>, enter Title &amp; Message, and click Send.</li>
+                                    </ol>
+                                    <a href="/?tab=slack_webhook" class="guide-link-btn">Open Slack Webhook in Playground &rarr;</a>
+                                </div>
+
+                                <div class="subtab-panel" id="g1-panel-slack-bot">
+                                    <ol class="guide-steps-list">
+                                        <li>Create a Slack App under <strong>OAuth &amp; Permissions</strong>, grant <code>chat:write</code>, and install it to your workspace.</li>
+                                        <li>Copy the Bot User OAuth Token (<code>xoxb-...</code>).</li>
+                                        <li>Invite the bot into your channel with <code>/invite @your_bot</code>.</li>
+                                        <li>Enter the token plus channel name (<code>#alerts</code>) or channel ID (<code>C09QZ689K5X</code>) in the Playground.</li>
+                                    </ol>
+                                    <a href="/?tab=slack_bot" class="guide-link-btn">Open Slack Bot in Playground &rarr;</a>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="tab-panel" id="g1-panel-telegram">
+                            <ol class="guide-steps-list">
+                                <li>Message <code>@BotFather</code> on Telegram with <code>/newbot</code> and copy the token (<code>&lt;bot_id&gt;:&lt;secret&gt;</code>).</li>
+                                <li>Add your bot to your target group or channel (promote to admin for channels) or send it a direct message.</li>
+                                <li>Enter the bot token and numeric Chat ID (e.g. <code>-1001234567890</code>) in the Playground.</li>
+                            </ol>
+                            <a href="/?tab=telegram" class="guide-link-btn">Open Telegram in Playground &rarr;</a>
+                        </section>
+
+                        <section class="tab-panel" id="g1-panel-discord">
+                            <div class="subtabs-container">
+                                <input class="subtab-input" type="radio" name="g1-discord-mode" id="g1-sub-discord-webhook" checked>
+                                <input class="subtab-input" type="radio" name="g1-discord-mode" id="g1-sub-discord-bot">
+
+                                <div class="subtab-bar">
+                                    <label for="g1-sub-discord-webhook" class="subtab-label">Webhook URL</label>
+                                    <label for="g1-sub-discord-bot" class="subtab-label">Bot Token + Channel ID</label>
+                                </div>
+
+                                <div class="subtab-panel" id="g1-panel-discord-webhook">
+                                    <ol class="guide-steps-list">
+                                        <li>In Discord, open <strong>Channel Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook</strong>.</li>
+                                        <li>Copy the webhook URL (<code>https://discord.com/api/webhooks/...</code>).</li>
+                                        <li>Paste it into <strong>Discord &rarr; Webhook URL</strong> to send rich Embed alerts.</li>
+                                    </ol>
+                                    <a href="/?tab=discord_webhook" class="guide-link-btn">Open Discord Webhook in Playground &rarr;</a>
+                                </div>
+
+                                <div class="subtab-panel" id="g1-panel-discord-bot">
+                                    <ol class="guide-steps-list">
+                                        <li>In the <strong>Discord Developer Portal</strong>, create an Application &rarr; Bot, copy its Bot Token, and invite it with <strong>Send Messages</strong> &amp; <strong>Embed Links</strong>.</li>
+                                        <li>Enable Discord Developer Mode, right-click the target channel, and choose <strong>Copy Channel ID</strong> (numeric snowflake).</li>
+                                        <li>Enter the bot token and Channel ID in the Playground to send embeds with clickable Link Buttons.</li>
+                                    </ol>
+                                    <a href="/?tab=discord_bot" class="guide-link-btn">Open Discord Bot in Playground &rarr;</a>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="tab-panel" id="g1-panel-gchat">
+                            <div class="subtabs-container">
+                                <input class="subtab-input" type="radio" name="g1-gchat-mode" id="g1-sub-gchat-webhook" checked>
+                                <input class="subtab-input" type="radio" name="g1-gchat-mode" id="g1-sub-gchat-bot">
+
+                                <div class="subtab-bar">
+                                    <label for="g1-sub-gchat-webhook" class="subtab-label">Webhook URL</label>
+                                    <label for="g1-sub-gchat-bot" class="subtab-label">Bearer Token + Space ID</label>
+                                </div>
+
+                                <div class="subtab-panel" id="g1-panel-gchat-webhook">
+                                    <ol class="guide-steps-list">
+                                        <li>In a Google Chat Space, open <strong>Apps &amp; integrations &rarr; Webhooks &rarr; Add webhooks</strong>.</li>
+                                        <li>Copy the HTTPS webhook URL (<code>https://chat.googleapis.com/v1/spaces/.../messages?key=...&amp;token=...</code>).</li>
+                                        <li>Paste it into <strong>Google Chat &rarr; Webhook URL</strong> to send Cards v2 alerts.</li>
+                                    </ol>
+                                    <a href="/?tab=google_chat_webhook" class="guide-link-btn">Open Google Chat Webhook in Playground &rarr;</a>
+                                </div>
+
+                                <div class="subtab-panel" id="g1-panel-gchat-bot">
+                                    <ol class="guide-steps-list">
+                                        <li>Generate an OAuth Bearer token with <code>chat.bot</code> or <code>chat.messages.create</code> scope for your Chat app.</li>
+                                        <li>Copy the target Space ID (e.g. <code>AAAA123</code> or <code>spaces/AAAA123</code>).</li>
+                                        <li>Enter the Bearer token and Space ID in the Playground to send Cards v2 messages via REST API.</li>
+                                    </ol>
+                                    <a href="/?tab=google_chat_bot" class="guide-link-btn">Open Google Chat API in Playground &rarr;</a>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
                 </div>
             </section>
 
@@ -80,66 +148,94 @@ unified-alerts send --provider slack_bot --channel "#alerts" --title "Deploy OK"
             </section>
 
             <section class="guide-card">
-                <h2>3. Install &amp; Attach Only One Platform (Slack or Telegram)</h2>
-                <p>The core package has zero runtime dependencies and does not import unused drivers. Only configure the platform you need:</p>
-                <pre><code># Core package (works in plain Python, Flask, Celery, scripts)
-pip install unified-alerts
+                <h2>3. Install &amp; Attach Only One Platform</h2>
+                <p>The core package has zero runtime dependencies and lazy-loads drivers only when used. Install the base library and pick a single platform tab below:</p>
+                <pre><code>pip install unified-alerts</code></pre>
 
-# Optional framework extras (only if integrating the dashboard adapters)
-pip install "unified-alerts[django]"
-pip install "unified-alerts[fastapi]"</code></pre>
+                <div class="guide-tabs">
+                    <div class="tabs-container">
+                        <input class="tab-input" type="radio" name="g3-platform" id="g3-tab-slack" checked>
+                        <input class="tab-input" type="radio" name="g3-platform" id="g3-tab-telegram">
+                        <input class="tab-input" type="radio" name="g3-platform" id="g3-tab-discord">
+                        <input class="tab-input" type="radio" name="g3-platform" id="g3-tab-gchat">
 
-                <div class="guide-grid">
-                    <article class="guide-step">
-                        <h3>Attach Only Slack (Webhook)</h3>
-                        <pre><code>from unified_alerts import AlertManager, SlackWebhookDriver
+                        <div class="tab-bar" role="tablist">
+                            <label for="g3-tab-slack" class="tab-label">Slack</label>
+                            <label for="g3-tab-telegram" class="tab-label">Telegram</label>
+                            <label for="g3-tab-discord" class="tab-label">Discord</label>
+                            <label for="g3-tab-gchat" class="tab-label">Google Chat</label>
+                        </div>
 
+                        <section class="tab-panel" id="g3-panel-slack">
+                            <pre><code>from unified_alerts import AlertManager, SlackWebhookDriver, SlackBotDriver
+
+# Option A: Incoming Webhook
 mgr = AlertManager().register(
     "slack",
     SlackWebhookDriver("https://hooks.slack.com/services/..."),
     as_default=True,
 )
-# Or set only SLACK_WEBHOOK_URL in env</code></pre>
-                    </article>
 
-                    <article class="guide-step">
-                        <h3>Attach Only Slack (Bot + Channel)</h3>
-                        <pre><code>from unified_alerts import AlertManager, SlackBotDriver
-
+# Option B: Bot Token + Channel
 mgr = AlertManager().register(
     "slack",
     SlackBotDriver(bot_token="xoxb-...", default_channel="#alerts"),
     as_default=True,
-)
-# Or set only SLACK_BOT_TOKEN &amp; SLACK_CHANNEL in env</code></pre>
-                    </article>
+)</code></pre>
+                            <p class="guide-note">Or skip manual setup and export only <code>SLACK_WEBHOOK_URL</code> (or <code>SLACK_BOT_TOKEN</code> + <code>SLACK_CHANNEL</code>).</p>
+                        </section>
 
-                    <article class="guide-step">
-                        <h3>Attach Only Telegram</h3>
-                        <pre><code>from unified_alerts import AlertManager, TelegramDriver
+                        <section class="tab-panel" id="g3-panel-telegram">
+                            <pre><code>from unified_alerts import AlertManager, TelegramDriver
 
 mgr = AlertManager().register(
     "telegram",
     TelegramDriver(bot_token="123456:ABC...", default_chat_id="-100123"),
     as_default=True,
-)
-# Or set only TELEGRAM_BOT_TOKEN &amp; TELEGRAM_CHAT_ID in env</code></pre>
-                    </article>
+)</code></pre>
+                            <p class="guide-note">Or export only <code>TELEGRAM_BOT_TOKEN</code> + <code>TELEGRAM_CHAT_ID</code>.</p>
+                        </section>
 
-                    <article class="guide-step">
-                        <h3>Attach Only Discord (Webhook or Bot)</h3>
-                        <pre><code>from unified_alerts import AlertManager, DiscordWebhookDriver, DiscordBotDriver
+                        <section class="tab-panel" id="g3-panel-discord">
+                            <pre><code>from unified_alerts import AlertManager, DiscordWebhookDriver, DiscordBotDriver
 
-# Webhook
+# Option A: Webhook
 mgr = AlertManager().register(
     "discord",
     DiscordWebhookDriver("https://discord.com/api/webhooks/..."),
     as_default=True,
 )
-# Or Bot: DiscordBotDriver(bot_token="...", default_channel_id="123456789012345678")</code></pre>
-                    </article>
+
+# Option B: Bot Token + Channel Snowflake ID
+mgr = AlertManager().register(
+    "discord",
+    DiscordBotDriver(bot_token="MTIz...", default_channel_id="123456789012345678"),
+    as_default=True,
+)</code></pre>
+                            <p class="guide-note">Or export only <code>DISCORD_WEBHOOK_URL</code> (or <code>DISCORD_BOT_TOKEN</code> + <code>DISCORD_CHANNEL_ID</code>).</p>
+                        </section>
+
+                        <section class="tab-panel" id="g3-panel-gchat">
+                            <pre><code>from unified_alerts import AlertManager, GoogleChatWebhookDriver, GoogleChatBotDriver
+
+# Option A: Space Webhook
+mgr = AlertManager().register(
+    "gchat",
+    GoogleChatWebhookDriver("https://chat.googleapis.com/v1/spaces/.../messages?key=...&amp;token=..."),
+    as_default=True,
+)
+
+# Option B: Chat REST API (Bearer Token + Space ID)
+mgr = AlertManager().register(
+    "gchat",
+    GoogleChatBotDriver(bot_token="ya29....", default_space_id="AAAA123"),
+    as_default=True,
+)</code></pre>
+                            <p class="guide-note">Or export only <code>GOOGLE_CHAT_WEBHOOK_URL</code> (or <code>GOOGLE_CHAT_BOT_TOKEN</code> + <code>GOOGLE_CHAT_SPACE_ID</code>).</p>
+                        </section>
+                    </div>
                 </div>
-                <p class="guide-note">If multiple drivers are registered, you can still target a single platform per alert with <code>Alert.info("Backup OK").to_driver("telegram").send()</code>.</p>
+                <p class="guide-note">If multiple drivers are registered, you can still route one alert to a single platform with <code>Alert.info("Backup OK").to_driver("telegram").send()</code>.</p>
             </section>
 
             <section class="guide-card">
@@ -151,18 +247,32 @@ Alert.error("Payment Failed", "Gateway timed out") \
     .field("Service", "billing-api") \
     .field("Order ID", "ord_1042") \
     .action("Open Logs", "https://logs.example.com/1042") \
-    .send()</code></pre>
-                <p class="guide-note">Need per-driver error details and latency? Use <code>.send_detailed()</code> instead of <code>.send()</code>.</p>
+    .send()
+
+# Async routes (FastAPI / asyncio)
+await Alert.info("Async Job Done").asend()</code></pre>
+                <p class="guide-note">Need per-driver error details and latency? Use <code>.send_detailed()</code> or <code>await .asend_detailed()</code>.</p>
             </section>
 
             <section class="guide-card">
                 <h2>5. Attach &amp; Configure the Dashboard</h2>
                 <p>Your host application gets a read-only delivery monitor (in-process memory only; defaults to auth-required and latest 100 entries):</p>
 
-                <div class="guide-grid">
-                    <article class="guide-step">
-                        <h3>Django</h3>
-                        <pre><code># settings.py
+                <div class="guide-tabs">
+                    <div class="tabs-container">
+                        <input class="tab-input" type="radio" name="g5-framework" id="g5-tab-django" checked>
+                        <input class="tab-input" type="radio" name="g5-framework" id="g5-tab-fastapi">
+                        <input class="tab-input" type="radio" name="g5-framework" id="g5-tab-flask">
+
+                        <div class="tab-bar" role="tablist">
+                            <label for="g5-tab-django" class="tab-label">Django</label>
+                            <label for="g5-tab-fastapi" class="tab-label">FastAPI</label>
+                            <label for="g5-tab-flask" class="tab-label">Flask / Custom App</label>
+                        </div>
+
+                        <section class="tab-panel" id="g5-panel-django">
+                            <pre><code># pip install "unified-alerts[django]"
+# settings.py
 INSTALLED_APPS = [..., "unified_alerts.contrib.django"]
 UNIFIED_ALERTS_DASHBOARD_AUTH_REQUIRED = True
 UNIFIED_ALERTS_DASHBOARD_TITLE = "Service Alerts"
@@ -173,11 +283,11 @@ UNIFIED_ALERTS_HISTORY_LIMIT = 100
 
 # urls.py
 path("alerts/", include("unified_alerts.contrib.django.urls"))</code></pre>
-                    </article>
+                        </section>
 
-                    <article class="guide-step">
-                        <h3>FastAPI</h3>
-                        <pre><code>from unified_alerts.contrib.fastapi import create_dashboard_router
+                        <section class="tab-panel" id="g5-panel-fastapi">
+                            <pre><code># pip install "unified-alerts[fastapi]"
+from unified_alerts.contrib.fastapi import create_dashboard_router
 
 app.include_router(
     create_dashboard_router(
@@ -189,11 +299,10 @@ app.include_router(
     ),
     prefix="/alerts",
 )</code></pre>
-                    </article>
+                        </section>
 
-                    <article class="guide-step">
-                        <h3>Flask / Custom App</h3>
-                        <pre><code>from unified_alerts.dashboard import render_dashboard
+                        <section class="tab-panel" id="g5-panel-flask">
+                            <pre><code>from unified_alerts.dashboard import render_dashboard
 
 @app.route("/alerts")
 @admin_required
@@ -204,7 +313,8 @@ def alerts_dashboard():
         redact_titles=False,
         redact_errors=False,
     )</code></pre>
-                    </article>
+                        </section>
+                    </div>
                 </div>
                 <p class="guide-note">Set <code>history_limit=0</code> (or <code>UNIFIED_ALERTS_HISTORY_LIMIT = 0</code>) to disable in-process delivery history completely.</p>
             </section>

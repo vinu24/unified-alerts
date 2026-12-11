@@ -232,6 +232,52 @@ class TestAlertManager(unittest.TestCase):
         self.assertEqual(mem.retry_attempts, 2)
         self.assertEqual(console.retry_attempts, 2)
 
+    def test_manager_from_env_and_configure_support_google_chat(self):
+        with patch.dict(
+            os.environ,
+            {
+                "GOOGLE_CHAT_WEBHOOK_URL": (
+                    "https://chat.googleapis.com/v1/spaces/AAAA/messages?key=K&token=T"
+                ),
+                "GOOGLE_CHAT_BOT_TOKEN": "ya29.test",
+                "GOOGLE_CHAT_SPACE_ID": "AAAA111",
+            },
+            clear=True,
+        ):
+            mgr = AlertManager.from_env()
+            self.assertIsNotNone(mgr.get_driver("google_chat_webhook"))
+            self.assertIsNotNone(mgr.get_driver("google_chat_bot"))
+
+        configured = AlertManager().configure({
+            "drivers": {
+                "gchat": {
+                    "type": "google_chat_bot",
+                    "token": "ya29.test",
+                    "space_id": "AAAA111",
+                }
+            }
+        }, strict=True)
+        self.assertIsNotNone(configured.get_driver("gchat"))
+
+    def test_parallel_fanout_and_async_asend_and_thread_safety(self):
+        import asyncio
+        from concurrent.futures import ThreadPoolExecutor
+
+        mem1 = MemoryDriver()
+        mem2 = MemoryDriver()
+        mgr = AlertManager()
+        mgr.register("one", mem1, as_default=True)
+        mgr.register("two", mem2, as_default=True)
+
+        async_results = asyncio.run(Alert.info("Async Test").asend(manager=mgr))
+        self.assertEqual(async_results, {"one": True, "two": True})
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(lambda i: mgr.send_detailed(Alert.info(f"Alert {i}")), range(10)))
+
+        # 1 async send (2 drivers) + 10 concurrent sends (20 entries) = 22
+        self.assertEqual(len(mgr.recent_deliveries), 22)
+
 
 if __name__ == "__main__":
     unittest.main()

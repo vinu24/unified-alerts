@@ -25,7 +25,7 @@ python3 -m venv .venv
 
 ## 2. Run the Web Playground in Your Browser
 
-Launch the built-in zero-dependency Web UI (`Slack`, `Telegram`, and `Discord` tabs + `/how-to` guide):
+Launch the built-in zero-dependency Web UI (`Slack`, `Telegram`, `Discord`, and `Google Chat` tabs + `/how-to` guide):
 
 ```bash
 .venv/bin/unified-alerts dashboard
@@ -84,6 +84,17 @@ export DISCORD_BOT_TOKEN="MTIz..."
 export DISCORD_CHANNEL_ID="123456789012345678"
 .venv/bin/unified-alerts doctor --provider discord_bot
 .venv/bin/unified-alerts send --provider discord_bot --channel-id "123456789012345678" --title "Local Test"
+
+# Google Chat Webhook
+export GOOGLE_CHAT_WEBHOOK_URL="https://chat.googleapis.com/v1/spaces/AAAA.../messages?key=...&token=..."
+.venv/bin/unified-alerts doctor --provider google_chat_webhook
+.venv/bin/unified-alerts send --provider google_chat_webhook --title "Local Test"
+
+# Google Chat REST API (Bearer Token + Space ID)
+export GOOGLE_CHAT_BOT_TOKEN="ya29...."
+export GOOGLE_CHAT_SPACE_ID="AAAA123"
+.venv/bin/unified-alerts doctor --provider google_chat_bot
+.venv/bin/unified-alerts send --provider google_chat_bot --space-id "AAAA123" --title "Local Test"
 ```
 
 ---

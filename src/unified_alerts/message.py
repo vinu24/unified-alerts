@@ -137,6 +137,22 @@ class AlertMessage:
             manager = get_default_manager()
         return manager.send_detailed(self, drivers=self.target_drivers)
 
+    async def asend(self, manager: Any = None) -> dict[str, bool]:
+        """Dispatch the alert without blocking the active asyncio event loop."""
+        if manager is None:
+            from unified_alerts.manager import get_default_manager
+
+            manager = get_default_manager()
+        return await manager.asend(self, drivers=self.target_drivers)
+
+    async def asend_detailed(self, manager: Any = None) -> dict[str, DeliveryResult]:
+        """Dispatch the alert asynchronously and return per-driver outcomes."""
+        if manager is None:
+            from unified_alerts.manager import get_default_manager
+
+            manager = get_default_manager()
+        return await manager.asend_detailed(self, drivers=self.target_drivers)
+
 
 class Alert:
     """Static factory for creating fluent AlertMessage instances."""

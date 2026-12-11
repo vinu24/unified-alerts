@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from functools import lru_cache
 from html import escape
 from importlib.resources import files
 from string import Template
@@ -16,6 +17,8 @@ from unified_alerts.dashboard import (
 )
 from unified_alerts.drivers.discord_bot import DiscordBotDriver
 from unified_alerts.drivers.discord_webhook import DiscordWebhookDriver
+from unified_alerts.drivers.google_chat_bot import GoogleChatBotDriver
+from unified_alerts.drivers.google_chat_webhook import GoogleChatWebhookDriver
 from unified_alerts.drivers.http import redact_secrets
 from unified_alerts.drivers.slack_bot import SlackBotDriver
 from unified_alerts.drivers.slack_webhook import SlackWebhookDriver
@@ -32,6 +35,8 @@ _VALID_TABS = (
     "telegram",
     "discord_webhook",
     "discord_bot",
+    "google_chat_webhook",
+    "google_chat_bot",
 )
 
 
@@ -89,11 +94,17 @@ def _render_header(title: str, *, active_page: str) -> str:
     )
 
 
+@lru_cache(maxsize=1)
 def _load_styles() -> str:
     package = files("unified_alerts")
     base_css = package.joinpath("dashboard.css").read_text(encoding="utf-8")
     playground_css = package.joinpath("playground.css").read_text(encoding="utf-8")
     return f"{base_css}\n{playground_css}"
+
+
+@lru_cache(maxsize=2)
+def _load_template(filename: str) -> Template:
+    return Template(files("unified_alerts").joinpath(filename).read_text(encoding="utf-8"))
 
 
 def render_playground(
@@ -104,15 +115,18 @@ def render_playground(
     active_tab: str = "slack_webhook",
     notice: tuple[bool, str] | None = None,
 ) -> str:
-    """Render the tabbed Slack/Telegram/Discord test UI and session delivery results."""
+    """Render the tabbed Slack/Telegram/Discord/Google Chat UI and session results."""
     tab = active_tab if active_tab in _VALID_TABS else "slack_webhook"
     slack_checked = "checked" if tab in ("slack_webhook", "slack_bot") else ""
     telegram_checked = "checked" if tab == "telegram" else ""
     discord_checked = "checked" if tab in ("discord_webhook", "discord_bot") else ""
+    gchat_checked = "checked" if tab in ("google_chat_webhook", "google_chat_bot") else ""
     webhook_checked = "checked" if tab != "slack_bot" else ""
     bot_checked = "checked" if tab == "slack_bot" else ""
     discord_webhook_checked = "checked" if tab != "discord_bot" else ""
     discord_bot_checked = "checked" if tab == "discord_bot" else ""
+    gchat_webhook_checked = "checked" if tab != "google_chat_bot" else ""
+    gchat_bot_checked = "checked" if tab == "google_chat_bot" else ""
 
     notice_html = ""
     if notice is not None:
@@ -121,8 +135,7 @@ def render_playground(
         notice_html = f'<div class="notice {css_class}" role="status">{escape(text)}</div>'
 
     view = build_dashboard_view(manager.recent_deliveries)
-    package = files("unified_alerts")
-    template = Template(package.joinpath("playground.html").read_text(encoding="utf-8"))
+    template = _load_template("playground.html")
 
     return template.substitute(
         page_title=escape(title),
@@ -132,16 +145,21 @@ def render_playground(
         slack_checked=slack_checked,
         telegram_checked=telegram_checked,
         discord_checked=discord_checked,
+        gchat_checked=gchat_checked,
         webhook_checked=webhook_checked,
         bot_checked=bot_checked,
         discord_webhook_checked=discord_webhook_checked,
         discord_bot_checked=discord_bot_checked,
+        gchat_webhook_checked=gchat_webhook_checked,
+        gchat_bot_checked=gchat_bot_checked,
         csrf_token=escape(csrf_token, quote=True),
         webhook_message_fields=_render_message_fields("sw"),
         bot_message_fields=_render_message_fields("sb"),
         telegram_message_fields=_render_message_fields("tg"),
         discord_webhook_message_fields=_render_message_fields("dw"),
         discord_bot_message_fields=_render_message_fields("db"),
+        gchat_webhook_message_fields=_render_message_fields("gcw"),
+        gchat_bot_message_fields=_render_message_fields("gcb"),
         summary=render_summary(view),
         rows=render_delivery_rows(view),
     )
@@ -149,8 +167,7 @@ def render_playground(
 
 def render_how_to_guide(*, title: str = "Unified Alerts Playground") -> str:
     """Render the built-in setup, CLI, and Python integration guide page."""
-    package = files("unified_alerts")
-    template = Template(package.joinpath("playground_guide.html").read_text(encoding="utf-8"))
+    template = _load_template("playground_guide.html")
     return template.substitute(
         page_title=escape(title),
         header=_render_header(title, active_page="guide"),
@@ -212,6 +229,13 @@ def _dispatch_from_form(
             token = (form.get("token") or "").strip()
             channel_id = (form.get("channel_id") or "").strip()
             driver = DiscordBotDriver(bot_token=token, default_channel_id=channel_id)
+        elif provider == "google_chat_webhook":
+            webhook_url = (form.get("webhook_url") or "").strip()
+            driver = GoogleChatWebhookDriver(webhook_url)
+        elif provider == "google_chat_bot":
+            token = (form.get("token") or "").strip()
+            space_id = (form.get("space_id") or "").strip()
+            driver = GoogleChatBotDriver(bot_token=token, default_space_id=space_id)
         else:
             token = (form.get("token") or "").strip()
             chat_id = (form.get("chat_id") or "").strip()
@@ -219,12 +243,7 @@ def _dispatch_from_form(
     except (ConfigurationError, ValueError) as exc:
         return provider, (False, redact_secrets(str(exc)))
 
-    # Register ephemeral driver only for this single dispatch, then clear credentials immediately.
-    manager.register(provider, driver)
-    try:
-        result = manager.send_detailed(message, drivers=[provider])[provider]
-    finally:
-        manager._drivers.pop(provider, None)
+    result = manager.send_ephemeral(provider, driver, message)
 
     if result.success:
         return provider, (True, f"Alert sent via {provider} ({result.duration_ms:.1f} ms).")

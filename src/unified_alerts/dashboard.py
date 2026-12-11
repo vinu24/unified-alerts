@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from html import escape
 from importlib.resources import files
 from string import Template
@@ -122,6 +123,14 @@ def render_summary(view: DashboardView) -> str:
     )
 
 
+@lru_cache(maxsize=1)
+def _load_dashboard_assets() -> tuple[Template, str]:
+    package = files("unified_alerts")
+    template = Template(package.joinpath("dashboard.html").read_text(encoding="utf-8"))
+    styles = package.joinpath("dashboard.css").read_text(encoding="utf-8")
+    return template, styles
+
+
 def render_dashboard(
     manager: AlertManager | None = None,
     *,
@@ -140,11 +149,7 @@ def render_dashboard(
         limit=limit,
     )
     table_rows = render_delivery_rows(view)
-
-    package = files("unified_alerts")
-    template = Template(package.joinpath(
-        "dashboard.html").read_text(encoding="utf-8"))
-    styles = package.joinpath("dashboard.css").read_text(encoding="utf-8")
+    template, styles = _load_dashboard_assets()
     return template.substitute(
         page_title=escape(title),
         styles=styles,

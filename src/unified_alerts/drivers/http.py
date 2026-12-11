@@ -21,6 +21,8 @@ _SLACK_WEBHOOK_RE = re.compile(r"(https://hooks\.slack\.com/services/)([^\s\"']+
 _DISCORD_WEBHOOK_RE = re.compile(
     r"(https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/\d+/)([^\s\"'?]+)"
 )
+_GOOGLE_CHAT_URL_RE = re.compile(r"https://chat\.googleapis\.com/[^\s\"']+")
+_QUERY_SECRET_RE = re.compile(r"([?&](?:key|token)=)([^&\s\"']+)", re.IGNORECASE)
 _SLACK_TOKEN_RE = re.compile(r"\b(xox[baprs])-[A-Za-z0-9-]+")
 _AUTH_HEADER_RE = re.compile(r"\b(Bearer|Bot)\s+([^\s\"']+)", re.IGNORECASE)
 
@@ -30,6 +32,10 @@ def redact_secrets(text: str) -> str:
     masked = _TELEGRAM_BOT_URL_RE.sub(r"\1***REDACTED***", text)
     masked = _SLACK_WEBHOOK_RE.sub(r"\1***REDACTED***", masked)
     masked = _DISCORD_WEBHOOK_RE.sub(r"\1***REDACTED***", masked)
+    masked = _GOOGLE_CHAT_URL_RE.sub(
+        lambda m: _QUERY_SECRET_RE.sub(r"\1***REDACTED***", m.group(0)),
+        masked,
+    )
     masked = _SLACK_TOKEN_RE.sub(r"\1-***REDACTED***", masked)
     return _AUTH_HEADER_RE.sub(r"\1 ***REDACTED***", masked)
 
@@ -74,6 +80,7 @@ class HTTPTransport:
         retry_attempts: int = 2,
         retry_backoff: float = 0.5,
         timeout: float = 10.0,
+        total_timeout: float | None = None,
     ) -> None:
         if retry_attempts < 0:
             raise ValueError("retry_attempts must be non-negative")
@@ -81,9 +88,12 @@ class HTTPTransport:
             raise ValueError("retry_backoff must be non-negative")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be a positive finite number")
+        if total_timeout is not None and (not math.isfinite(total_timeout) or total_timeout <= 0):
+            raise ValueError("total_timeout must be a positive finite number")
         self.retry_attempts = retry_attempts
         self.retry_backoff = retry_backoff
         self.timeout = timeout
+        self.total_timeout = total_timeout
 
     def get(
         self,
@@ -130,21 +140,43 @@ class HTTPTransport:
         if headers:
             hdrs.update(_validate_headers(headers))
 
-        # Scheme validated via _validate_http_url above (http/https only).
+        # Scheme validated via validate_http_url above (http/https only).
         request = urllib.request.Request(  # noqa: S310
             safe_url, data=data, headers=hdrs, method=method
         )
+        deadline = (
+            time.monotonic() + self.total_timeout
+            if self.total_timeout is not None
+            else None
+        )
+
+        def _sleep_for_retry(attempt: int, retry_after: str | None = None) -> bool:
+            delay = self._retry_delay(attempt, retry_after)
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or delay >= remaining:
+                    return False
+            time.sleep(delay)
+            return True
 
         for attempt in range(self.retry_attempts + 1):
+            attempt_timeout = request_timeout
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return 0, f"HTTP {method} request exceeded total_timeout"
+                attempt_timeout = min(request_timeout, remaining)
+
             try:
-                # Scheme validated via _validate_http_url above (http/https only).
-                with urllib.request.urlopen(request, timeout=request_timeout) as response:  # noqa: S310
+                # Scheme validated via validate_http_url above (http/https only).
+                with urllib.request.urlopen(request, timeout=attempt_timeout) as response:  # noqa: S310
                     status = response.status
                     content = response.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace")
                     parsed = self._parse_response(content)
                     if self._is_retryable(status) and attempt < self.retry_attempts:
-                        time.sleep(self._retry_delay(attempt))
-                        continue
+                        if _sleep_for_retry(attempt):
+                            continue
+                        return status, parsed
                     return status, parsed
             except urllib.error.HTTPError as exc:
                 try:
@@ -160,14 +192,13 @@ class HTTPTransport:
                     exc.close()
 
                 if self._is_retryable(code) and attempt < self.retry_attempts:
-                    time.sleep(self._retry_delay(attempt, retry_after))
-                    continue
+                    if _sleep_for_retry(attempt, retry_after):
+                        continue
                 if isinstance(parsed, str):
                     parsed = redact_secrets(parsed)
                 return code, parsed
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                if attempt < self.retry_attempts:
-                    time.sleep(self._retry_delay(attempt))
+                if attempt < self.retry_attempts and _sleep_for_retry(attempt):
                     continue
                 safe_error = redact_secrets(str(exc))
                 logger.error("HTTP %s request failed: %s", method, safe_error)

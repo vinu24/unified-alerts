@@ -43,3 +43,4 @@ test.txt
 
 docs/*
 !docs/running-locally.md
+!docs/idea_to_optimize.md

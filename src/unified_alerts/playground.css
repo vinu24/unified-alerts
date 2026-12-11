@@ -105,7 +105,19 @@
 
 #tab-slack:checked ~ .tab-bar label[for="tab-slack"],
 #tab-telegram:checked ~ .tab-bar label[for="tab-telegram"],
-#tab-discord:checked ~ .tab-bar label[for="tab-discord"] {
+#tab-discord:checked ~ .tab-bar label[for="tab-discord"],
+#tab-gchat:checked ~ .tab-bar label[for="tab-gchat"],
+#g1-tab-slack:checked ~ .tab-bar label[for="g1-tab-slack"],
+#g1-tab-telegram:checked ~ .tab-bar label[for="g1-tab-telegram"],
+#g1-tab-discord:checked ~ .tab-bar label[for="g1-tab-discord"],
+#g1-tab-gchat:checked ~ .tab-bar label[for="g1-tab-gchat"],
+#g3-tab-slack:checked ~ .tab-bar label[for="g3-tab-slack"],
+#g3-tab-telegram:checked ~ .tab-bar label[for="g3-tab-telegram"],
+#g3-tab-discord:checked ~ .tab-bar label[for="g3-tab-discord"],
+#g3-tab-gchat:checked ~ .tab-bar label[for="g3-tab-gchat"],
+#g5-tab-django:checked ~ .tab-bar label[for="g5-tab-django"],
+#g5-tab-fastapi:checked ~ .tab-bar label[for="g5-tab-fastapi"],
+#g5-tab-flask:checked ~ .tab-bar label[for="g5-tab-flask"] {
     background: white;
     color: #173c3a;
     border-bottom-color: #173c3a;
@@ -113,7 +125,19 @@
 
 #tab-slack:checked ~ #panel-slack,
 #tab-telegram:checked ~ #panel-telegram,
-#tab-discord:checked ~ #panel-discord {
+#tab-discord:checked ~ #panel-discord,
+#tab-gchat:checked ~ #panel-gchat,
+#g1-tab-slack:checked ~ #g1-panel-slack,
+#g1-tab-telegram:checked ~ #g1-panel-telegram,
+#g1-tab-discord:checked ~ #g1-panel-discord,
+#g1-tab-gchat:checked ~ #g1-panel-gchat,
+#g3-tab-slack:checked ~ #g3-panel-slack,
+#g3-tab-telegram:checked ~ #g3-panel-telegram,
+#g3-tab-discord:checked ~ #g3-panel-discord,
+#g3-tab-gchat:checked ~ #g3-panel-gchat,
+#g5-tab-django:checked ~ #g5-panel-django,
+#g5-tab-fastapi:checked ~ #g5-panel-fastapi,
+#g5-tab-flask:checked ~ #g5-panel-flask {
     display: block;
 }
 
@@ -144,7 +168,15 @@
 #subtab-webhook:checked ~ .subtab-bar label[for="subtab-webhook"],
 #subtab-bot:checked ~ .subtab-bar label[for="subtab-bot"],
 #subtab-discord-webhook:checked ~ .subtab-bar label[for="subtab-discord-webhook"],
-#subtab-discord-bot:checked ~ .subtab-bar label[for="subtab-discord-bot"] {
+#subtab-discord-bot:checked ~ .subtab-bar label[for="subtab-discord-bot"],
+#subtab-gchat-webhook:checked ~ .subtab-bar label[for="subtab-gchat-webhook"],
+#subtab-gchat-bot:checked ~ .subtab-bar label[for="subtab-gchat-bot"],
+#g1-sub-slack-webhook:checked ~ .subtab-bar label[for="g1-sub-slack-webhook"],
+#g1-sub-slack-bot:checked ~ .subtab-bar label[for="g1-sub-slack-bot"],
+#g1-sub-discord-webhook:checked ~ .subtab-bar label[for="g1-sub-discord-webhook"],
+#g1-sub-discord-bot:checked ~ .subtab-bar label[for="g1-sub-discord-bot"],
+#g1-sub-gchat-webhook:checked ~ .subtab-bar label[for="g1-sub-gchat-webhook"],
+#g1-sub-gchat-bot:checked ~ .subtab-bar label[for="g1-sub-gchat-bot"] {
     background: #173c3a;
     color: white;
 }
@@ -152,7 +184,15 @@
 #subtab-webhook:checked ~ #panel-slack-webhook,
 #subtab-bot:checked ~ #panel-slack-bot,
 #subtab-discord-webhook:checked ~ #panel-discord-webhook,
-#subtab-discord-bot:checked ~ #panel-discord-bot {
+#subtab-discord-bot:checked ~ #panel-discord-bot,
+#subtab-gchat-webhook:checked ~ #panel-gchat-webhook,
+#subtab-gchat-bot:checked ~ #panel-gchat-bot,
+#g1-sub-slack-webhook:checked ~ #g1-panel-slack-webhook,
+#g1-sub-slack-bot:checked ~ #g1-panel-slack-bot,
+#g1-sub-discord-webhook:checked ~ #g1-panel-discord-webhook,
+#g1-sub-discord-bot:checked ~ #g1-panel-discord-bot,
+#g1-sub-gchat-webhook:checked ~ #g1-panel-gchat-webhook,
+#g1-sub-gchat-bot:checked ~ #g1-panel-gchat-bot {
     display: block;
 }
 
@@ -325,4 +365,40 @@
 .guide-cta {
     display: inline-block;
     text-decoration: none;
+}
+
+.guide-tabs {
+    border: 1px solid #d6dfdc;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: .85rem;
+}
+
+.guide-steps-list {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    line-height: 1.6;
+    color: #31424a;
+}
+
+.guide-steps-list li + li {
+    margin-top: .35rem;
+}
+
+.guide-link-btn {
+    display: inline-block;
+    padding: .45rem .9rem;
+    border-radius: 5px;
+    background: #eaf0ee;
+    color: #173c3a;
+    font-size: .88rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid #c6d3cf;
+}
+
+.guide-link-btn:hover {
+    background: #173c3a;
+    color: white;
+    border-color: #173c3a;
 }

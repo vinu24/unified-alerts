@@ -17,11 +17,13 @@
                     <input class="tab-input" type="radio" name="platform-tab" id="tab-slack" $slack_checked>
                     <input class="tab-input" type="radio" name="platform-tab" id="tab-telegram" $telegram_checked>
                     <input class="tab-input" type="radio" name="platform-tab" id="tab-discord" $discord_checked>
+                    <input class="tab-input" type="radio" name="platform-tab" id="tab-gchat" $gchat_checked>
 
                     <div class="tab-bar" role="tablist">
                         <label for="tab-slack" class="tab-label">Slack</label>
                         <label for="tab-telegram" class="tab-label">Telegram</label>
                         <label for="tab-discord" class="tab-label">Discord</label>
+                        <label for="tab-gchat" class="tab-label">Google Chat</label>
                     </div>
 
                     <section class="tab-panel" id="panel-slack" aria-label="Slack configuration">
@@ -126,6 +128,50 @@
                                     </div>
                                     $discord_bot_message_fields
                                     <button type="submit" class="btn-primary">Send via Discord Bot</button>
+                                </form>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="tab-panel" id="panel-gchat" aria-label="Google Chat configuration">
+                        <div class="subtabs-container">
+                            <input class="subtab-input" type="radio" name="gchat-mode-tab" id="subtab-gchat-webhook" $gchat_webhook_checked>
+                            <input class="subtab-input" type="radio" name="gchat-mode-tab" id="subtab-gchat-bot" $gchat_bot_checked>
+
+                            <div class="subtab-bar">
+                                <label for="subtab-gchat-webhook" class="subtab-label">Webhook URL</label>
+                                <label for="subtab-gchat-bot" class="subtab-label">Bearer Token + Space ID</label>
+                            </div>
+
+                            <div class="subtab-panel" id="panel-gchat-webhook">
+                                <form method="post" action="/" class="alert-form">
+                                    <input type="hidden" name="csrf_token" value="$csrf_token">
+                                    <input type="hidden" name="provider" value="google_chat_webhook">
+                                    <div class="field-group">
+                                        <label for="gcw-url">Google Chat Incoming Webhook URL</label>
+                                        <input id="gcw-url" name="webhook_url" type="password" autocomplete="off" required placeholder="https://chat.googleapis.com/v1/spaces/AAAA.../messages?key=...&amp;token=...">
+                                    </div>
+                                    $gchat_webhook_message_fields
+                                    <button type="submit" class="btn-primary">Send via Google Chat Webhook</button>
+                                </form>
+                            </div>
+
+                            <div class="subtab-panel" id="panel-gchat-bot">
+                                <form method="post" action="/" class="alert-form">
+                                    <input type="hidden" name="csrf_token" value="$csrf_token">
+                                    <input type="hidden" name="provider" value="google_chat_bot">
+                                    <div class="field-row">
+                                        <div class="field-group">
+                                            <label for="gcb-token">OAuth Bearer Token</label>
+                                            <input id="gcb-token" name="token" type="password" autocomplete="off" required placeholder="ya29....">
+                                        </div>
+                                        <div class="field-group">
+                                            <label for="gcb-space">Space ID</label>
+                                            <input id="gcb-space" name="space_id" type="text" required placeholder="AAAA... or spaces/AAAA...">
+                                        </div>
+                                    </div>
+                                    $gchat_bot_message_fields
+                                    <button type="submit" class="btn-primary">Send via Google Chat API</button>
                                 </form>
                             </div>
                         </div>

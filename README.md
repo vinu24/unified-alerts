@@ -4,7 +4,7 @@
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/unified-alerts/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A lightweight, zero-dependency Python notification library providing a unified, fluent API for sending structured alerts to **Slack** (Incoming Webhooks and Bot API), **Telegram** (Bot API), and **Discord** (Incoming Webhooks and Bot REST API).
+A lightweight, zero-dependency Python notification library providing a unified, fluent API for sending structured alerts to **Slack** (Incoming Webhooks and Bot API), **Telegram** (Bot API), **Discord** (Incoming Webhooks and Bot REST API), and **Google Chat** (Space Webhooks and REST API).
 
 Designed to integrate seamlessly into **Django**, **FastAPI**, **Flask**, or any standalone Python service or background worker.
 
@@ -20,6 +20,8 @@ Designed to integrate seamlessly into **Django**, **FastAPI**, **Flask**, or any
   - **Telegram Bot API**: HTML message formatting with inline action URL buttons.
   - **Discord Incoming Webhook**: Rich color-coded embeds with metadata fields and Markdown action links.
   - **Discord Bot API**: Rich embeds + clickable Link Button components (`style: 5`) targeting any numeric channel snowflake ID.
+  - **Google Chat Incoming Webhook & REST API**: Rich **Cards v2** payloads with `decoratedText` fields and `openLink` buttons.
+  - **Async & Parallel Delivery**: Concurrent fan-out across drivers plus `await Alert.info(...).asend()` for asyncio/FastAPI routes.
   - **Console Driver**: Colorized local terminal output for debugging.
   - **Memory Driver**: In-memory message outbox for fast, isolated unit testing.
 - **Multi-Driver Dispatch**: Broadcast alerts to Slack and Telegram simultaneously.
@@ -139,6 +141,21 @@ unified-alerts send \
   --channel-id "123456789012345678" \
   --title "Deployment OK" \
   --text "Version 1.0.0 deployed"
+
+# Google Chat incoming webhook (interactive masked prompt)
+unified-alerts send \
+  --provider google_chat_webhook \
+  --prompt \
+  --title "Deployment OK" \
+  --text "Version 1.0.0 deployed"
+
+# Google Chat REST API
+export GOOGLE_CHAT_BOT_TOKEN="ya29...."
+unified-alerts send \
+  --provider google_chat_bot \
+  --space-id "AAAA123" \
+  --title "Deployment OK" \
+  --text "Version 1.0.0 deployed"
 ```
 
 `send` never falls back to console, and `doctor` performs non-destructive credential checks (it does not spam webhook channels). Missing provider credentials or targets return a non-zero exit code.
@@ -176,6 +193,13 @@ export DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/123456789/..."
 # OR Discord Bot API (Token + Channel Snowflake ID)
 export DISCORD_BOT_TOKEN="MTIz..."
 export DISCORD_CHANNEL_ID="123456789012345678"
+
+# Google Chat Incoming Webhook
+export GOOGLE_CHAT_WEBHOOK_URL="https://chat.googleapis.com/v1/spaces/AAAA.../messages?key=...&token=..."
+
+# OR Google Chat REST API (Bearer Token + Space ID)
+export GOOGLE_CHAT_BOT_TOKEN="ya29...."
+export GOOGLE_CHAT_SPACE_ID="AAAA123"
 
 # Optional: Force local console mode during development
 export ALERTS_BACKEND="console"
